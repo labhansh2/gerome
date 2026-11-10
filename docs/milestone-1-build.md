@@ -226,9 +226,9 @@ Later this should become:
 "$GEROME_ROOT/scripts/apply-patches.sh"
 ```
 
-## Planned scripts
+## Scripts and automation
 
-Created initial versions:
+Initial scripts are present:
 
 ```text
 scripts/bootstrap-chromium-macos.sh
@@ -236,9 +236,18 @@ scripts/apply-patches.sh
 scripts/build-macos.sh
 scripts/run-macos.sh
 scripts/gerome-env.sh
+scripts/check-scripts.sh
 ```
 
-Scripts should be thin wrappers around documented commands, not magic. The bootstrap script is intentionally gated by `GEROME_I_UNDERSTAND_THIS_IS_HEAVY=1` because it starts the large Chromium checkout.
+The bootstrap script is intentionally gated by `GEROME_I_UNDERSTAND_THIS_IS_HEAVY=1`. Shell syntax has been checked, but Chromium bootstrap/build commands remain unverified until we execute them on a Mac host.
+
+GitHub Actions policy:
+
+- Push/PR: lightweight shell checks only; no Chromium checkout or build.
+- Mac build: manual dispatch on `main` only, on a pre-configured self-hosted Mac runner, with an explicit cost confirmation.
+- The workflow does not provision or release AWS hosts.
+
+See [`docs/ci.md`](ci.md).
 
 ## Smoke test checklist
 

@@ -19,8 +19,16 @@ fi
 cd "$CHROMIUM_ROOT"
 
 for patch in "$PATCH_DIR"/*.patch; do
-  echo "Applying $(basename "$patch")"
-  git apply "$patch"
+  name="$(basename "$patch")"
+  if git apply --check "$patch" >/dev/null 2>&1; then
+    echo "Applying $name"
+    git apply "$patch"
+  elif git apply --reverse --check "$patch" >/dev/null 2>&1; then
+    echo "Already applied: $name"
+  else
+    echo "Cannot apply $name cleanly (and it is not already applied)." >&2
+    exit 1
+  fi
 done
 
 echo "All Gerome patches applied."

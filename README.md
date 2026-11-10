@@ -22,10 +22,11 @@ We are intentionally planning the Chromium path directly rather than starting wi
 - [`docs/research/chromium-ui.md`](docs/research/chromium-ui.md)
 - [`docs/research/brave-patch-model.md`](docs/research/brave-patch-model.md)
 - [`docs/research/chromium-branding.md`](docs/research/chromium-branding.md)
+- [`docs/ci.md`](docs/ci.md)
 
 ## Scripts
 
-The scripts are prepared for Milestone 1 but should not be run until we are ready for the heavy Chromium checkout/build.
+The scripts are prepared for Milestone 1. Lightweight checks run on pushes and pull requests; Chromium builds are manual-only and require an already configured self-hosted Mac runner. See [`docs/ci.md`](docs/ci.md).
 
 - `scripts/bootstrap-chromium-macos.sh` — gated bootstrap for Chromium source.
 - `scripts/apply-patches.sh` — apply Gerome patches in order.

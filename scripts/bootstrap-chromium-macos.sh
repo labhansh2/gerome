@@ -5,6 +5,17 @@
 set -euo pipefail
 source "$(dirname "$0")/gerome-env.sh"
 
+if [[ "$(uname -s)" != "Darwin" ]]; then
+  echo "Gerome's Chromium build target is macOS; bootstrap must run on a Mac host." >&2
+  exit 1
+fi
+
+if [[ "$(basename "$CHROMIUM_ROOT")" != "src" ]]; then
+  echo "CHROMIUM_ROOT must end in /src because 'fetch chromium' creates a src checkout." >&2
+  echo "Current CHROMIUM_ROOT: $CHROMIUM_ROOT" >&2
+  exit 1
+fi
+
 if [[ "${GEROME_I_UNDERSTAND_THIS_IS_HEAVY:-}" != "1" ]]; then
   cat >&2 <<'EOF'
 Refusing to bootstrap Chromium automatically.
@@ -40,7 +51,6 @@ else
   cd "$(dirname "$CHROMIUM_ROOT")"
   fetch chromium
   cd "$CHROMIUM_ROOT"
-  gclient sync
 fi
 
 echo "Chromium bootstrap/sync complete at $CHROMIUM_ROOT"

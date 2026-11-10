@@ -1,0 +1,48 @@
+name: Manual Chromium build on Gerome Mac
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_costs:
+        description: Confirm a Mac host has already been allocated and its 24-hour minimum cost is understood
+        type: choice
+        required: true
+        default: 'no'
+        options:
+          - 'no'
+          - 'yes'
+
+permissions:
+  contents: read
+
+# This workflow never runs on push or pull requests. It also does not allocate,
+# start, stop, or release an EC2 host. A trusted operator must start a configured
+# self-hosted Mac runner first; its EC2 host continues to incur charges while allocated.
+concurrency:
+  group: gerome-manual-macos-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build on pre-provisioned Mac runner
+    if: ${{ github.ref == 'refs/heads/main' && inputs.confirm_costs == 'yes' }}
+    runs-on: [self-hosted, macOS, ARM64, gerome-mac-build]
+    timeout-minutes: 600
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify pre-provisioned Chromium checkout
+        shell: bash
+        run: |
+          source scripts/gerome-env.sh
+          if [[ ! -d "$CHROMIUM_ROOT/.git" ]]; then
+            echo "Chromium checkout missing at $CHROMIUM_ROOT. This workflow does not bootstrap Chromium." >&2
+            exit 1
+          fi
+          if [[ ! -d "$DEPOT_TOOLS" ]]; then
+            echo "depot_tools missing at $DEPOT_TOOLS." >&2
+            exit 1
+          fi
+      - name: Apply Gerome patches
+        run: ./scripts/apply-patches.sh
+      - name: Build Chromium
+        run: ./scripts/build-macos.sh
