@@ -29,7 +29,7 @@ jobs:
     runs-on: [self-hosted, macOS, ARM64, gerome-mac-build]
     timeout-minutes: 600
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Verify pre-provisioned Chromium checkout
         shell: bash
         run: |

@@ -17,6 +17,6 @@ jobs:
     name: Validate shell scripts (no Chromium build)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Check shell syntax and executable bits
         run: ./scripts/check-scripts.sh
