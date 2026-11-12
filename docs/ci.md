@@ -2,32 +2,35 @@
 
 ## Policy
 
-- Pushes and pull requests run only lightweight checks on GitHub-hosted Linux runners.
-- No automatic Chromium checkout or build runs on push.
-- A Chromium build is manually dispatched on `main` only, after a cost confirmation.
-- The manual build requires a pre-provisioned self-hosted Apple Silicon Mac runner labeled `gerome-mac-build`.
+- This repository is private. For now, lightweight checks run on pushes and manual dispatch only; **there is no pull-request CI trigger**. Revisit Linux PR checks if the project becomes shared or contribution volume warrants them.
+- Full Chromium builds run only for pushes to `main` that touch `patches/chromium/**`, `scripts/**`, or the Mac workflow, plus manual dispatch. There is no PR-triggered Mac build.
+- Mac builds require the pre-provisioned Apple Silicon runner labeled `gerome-mac-build` and reuse its Chromium checkout and `out/Gerome` component-build cache.
 - The workflow does not provision, start, stop, or release an EC2 host.
+- For now, the runtime artifact contains `Gerome.app` plus its sibling `.dylib` files. A self-contained, signed distribution build is deferred until Gerome is ready to share beyond local testing.
 
 ## Lightweight workflow
 
-`.github/workflows/ci.yml` runs `scripts/check-scripts.sh` on pushes, pull requests, and manual dispatch. It checks shell syntax and executable bits only. This should stay quick and inexpensive.
+`.github/workflows/ci.yml` runs `scripts/check-scripts.sh` on pushes and manual dispatch. It checks shell syntax and executable bits only. It deliberately has no `pull_request` trigger while the repository is private. The future value of Linux PR checks is documented as an open decision, not a current guarantee.
 
-Branches can be used for normal development. They receive lightweight CI; they do not trigger the Mac build. To require the lightweight check before merging, configure a branch protection rule / ruleset for `main` in GitHub and require the `Validate shell scripts (no Chromium build)` check.
+## Mac build
 
-## Manual Mac build
+`.github/workflows/macos-chromium-build.yml` runs on trusted pushes to `main` when Chromium patches/build scripts change, and supports manual dispatch from `main` after selecting `yes` for the cost confirmation. The repository runner `gerome-mac-build-ec2` is installed as a persistent launchd service on the existing EC2 Mac and carries the labels `self-hosted`, `macOS`, `ARM64`, and `gerome-mac-build`. It reuses the checkout at `$HOME/chromium/src` and `depot_tools` at `$HOME/chromium/depot_tools`.
 
-`.github/workflows/macos-chromium-build.yml` is `workflow_dispatch` only. It requires:
+Each run checks the pinned Chromium revision, resets tracked source changes to that baseline without cleaning ignored build output, applies the committed patch series, builds incrementally, and stages the runtime bundle. Download a successful run locally with:
 
-1. Dispatch from `main`.
-2. Select `yes` for the cost confirmation.
-3. A self-hosted runner with labels `self-hosted`, `macOS`, `ARM64`, and `gerome-mac-build`.
-4. A pre-existing Chromium checkout at `$HOME/chromium/src` and `depot_tools` at `$HOME/chromium/depot_tools`, unless overridden by environment variables.
+```bash
+./scripts/fetch-macos-build.sh <workflow-run-id>
+```
 
-This is deliberately not an automatic EC2 lifecycle workflow. An EC2 Mac dedicated host incurs charges while allocated, including when its instance is merely stopped. The operator remains responsible for releasing the host after the minimum billing period. Do not install a self-hosted runner on a machine that should be treated as disposable or untrusted: runner jobs execute repository code.
+The archive includes the app and its sibling runtime dylibs; put them together in one directory when launching. This workflow never provisions, starts, stops, or releases the EC2 host. The Dedicated Host continues to incur charges while allocated, even if its instance is stopped. Self-hosted runners execute repository code, so keep this runner restricted to trusted `main` builds and do not attach it to pull-request workflows.
 
-## Current limitation
+## Current limitation and deferred distribution build
 
-The manual build workflow is a trigger skeleton: the EC2 Mac has successfully built vanilla and branded Chromium via SSH, but it is not configured as a GitHub Actions runner and the workflow has not been tested end to end. Before dispatching it, configure a trusted runner, its Xcode environment, and the existing checkout; verify the checkout revision and patch state. The workflow only builds committed changes on `main`, not uncommitted local work.
+The EC2 Mac is registered as the repository's self-hosted runner (`gerome-mac-build-ec2`) and is online. The workflow and packaging scripts are implemented locally, but an end-to-end Actions run still requires these changes to be committed and pushed. CI only sees committed repository changes, never uncommitted local patches.
+
+The current `out/Gerome` uses `is_component_build = true`, which preserves fast incremental builds but leaves runtime dylibs beside `Gerome.app`. `scripts/package-macos-runtime.sh` packages the app and those sibling dylibs together; `scripts/fetch-macos-build.sh` downloads and extracts that package from a workflow run.
+
+When Gerome is ready for distribution beyond local testing, revisit a separate `is_component_build = false` build directory. Chromium's `chrome/installer/mac/signing/README.md` says its signing pipeline requires a static/non-component build, and `chrome/BUILD.gn` describes the external libraries used by component builds. A standalone app and formal distribution are distinct goals: Developer ID signing/notarization and product identity (bundle ID/icon) remain deferred.
 
 ## Verified EC2 Mac build (November 2026)
 
@@ -41,7 +44,7 @@ The manual build workflow is a trigger skeleton: the EC2 Mac has successfully bu
 
 ## Why not build every push?
 
-- A fresh Mac host has a 24-hour minimum charge.
-- Chromium checkout/build work is large and should reuse a persistent source/build cache.
-- Building every branch push would consume credits without improving the early development loop.
-- Lightweight CI catches script mistakes; full browser builds happen only when explicitly requested.
+- Full builds are limited to trusted `main` pushes that change patches/build scripts, plus manual dispatch; ordinary documentation and unrelated changes do not trigger them.
+- A fresh Mac host has a 24-hour minimum charge, and an allocated Dedicated Host continues to incur charges between jobs.
+- Chromium checkout/build work is large; builds reuse the persistent source and `out/Gerome` cache.
+- Lightweight checks remain separate, and pull-request CI is deferred while the repo is private.

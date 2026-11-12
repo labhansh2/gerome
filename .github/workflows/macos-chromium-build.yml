@@ -1,10 +1,16 @@
-name: Manual Chromium build on Gerome Mac
+name: Build Gerome macOS runtime
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'patches/chromium/**'
+      - 'scripts/**'
+      - '.github/workflows/macos-chromium-build.yml'
   workflow_dispatch:
     inputs:
       confirm_costs:
-        description: Confirm a Mac host has already been allocated and its 24-hour minimum cost is understood
+        description: Confirm the existing EC2 Mac host is available and its ongoing cost is understood
         type: choice
         required: true
         default: 'no'
@@ -15,34 +21,65 @@ on:
 permissions:
   contents: read
 
-# This workflow never runs on push or pull requests. It also does not allocate,
-# start, stop, or release an EC2 host. A trusted operator must start a configured
-# self-hosted Mac runner first; its EC2 host continues to incur charges while allocated.
+# This workflow uses an already-running trusted Mac runner. It never provisions,
+# starts, stops, or releases the EC2 instance or Dedicated Host.
 concurrency:
-  group: gerome-manual-macos-build
-  cancel-in-progress: false
+  group: gerome-macos-build
+  cancel-in-progress: true
 
 jobs:
   build:
-    name: Build on pre-provisioned Mac runner
-    if: ${{ github.ref == 'refs/heads/main' && inputs.confirm_costs == 'yes' }}
+    name: Build and package Gerome on the cached EC2 Mac
+    if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.confirm_costs == 'yes') }}
     runs-on: [self-hosted, macOS, ARM64, gerome-mac-build]
     timeout-minutes: 600
     steps:
       - uses: actions/checkout@v5
-      - name: Verify pre-provisioned Chromium checkout
+
+      - name: Set up Xcode environment
+        shell: bash
+        run: |
+          export DEVELOPER_DIR="$HOME/Applications/Xcode-26.2.0.app/Contents/Developer"
+          echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          xcodebuild -version
+          xcrun --find metal
+
+      - name: Verify cached Chromium build configuration
         shell: bash
         run: |
           source scripts/gerome-env.sh
-          if [[ ! -d "$CHROMIUM_ROOT/.git" ]]; then
-            echo "Chromium checkout missing at $CHROMIUM_ROOT. This workflow does not bootstrap Chromium." >&2
+          [[ "$(uname -s)" == "Darwin" ]]
+          [[ "$(uname -m)" == "arm64" ]]
+          [[ -d "$CHROMIUM_ROOT/.git" ]]
+          [[ -d "$DEPOT_TOOLS" ]]
+          args="$CHROMIUM_ROOT/$GEROME_BUILD_DIR/args.gn"
+          [[ -f "$args" ]] || { echo "Missing cached GN args: $args" >&2; exit 1; }
+          grep -Eq '^is_component_build[[:space:]]*=[[:space:]]*true$' "$args" || {
+            echo "Expected the cached incremental component build (is_component_build = true)." >&2
             exit 1
-          fi
-          if [[ ! -d "$DEPOT_TOOLS" ]]; then
-            echo "depot_tools missing at $DEPOT_TOOLS." >&2
+          }
+          grep -Eq '^target_cpu[[:space:]]*=[[:space:]]*"arm64"$' "$args" || {
+            echo "Expected target_cpu = \"arm64\" in $args." >&2
             exit 1
-          fi
-      - name: Apply Gerome patches
+          }
+
+      - name: Reset Chromium to pinned base revision
+        run: ./scripts/prepare-chromium-source.sh
+
+      - name: Apply committed Gerome patch series
         run: ./scripts/apply-patches.sh
-      - name: Build Chromium
+
+      - name: Build Chromium/Gerome incrementally
         run: ./scripts/build-macos.sh
+
+      - name: Package runtime for local testing
+        run: ./scripts/package-macos-runtime.sh "$RUNNER_TEMP/gerome-macos-artifact"
+
+      - name: Upload Gerome macOS runtime
+        uses: actions/upload-artifact@v4
+        with:
+          name: gerome-macos-runtime
+          path: ${{ runner.temp }}/gerome-macos-artifact/gerome-macos-*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
