@@ -23,6 +23,9 @@ The goal is to keep Chromium's web platform strengths — Blink, V8, networking,
 - [`docs/research/chromium-ui.md`](docs/research/chromium-ui.md)
 - [`docs/research/brave-patch-model.md`](docs/research/brave-patch-model.md)
 - [`docs/research/chromium-branding.md`](docs/research/chromium-branding.md)
+- [Branding concept assets](docs/branding/concepts/README.md)
+- [Tinted-glass visual identity requirement](docs/branding/visual-identity-requirements.md)
+- [Chromium API-key research](docs/research/chromium-api-keys.md)
 - [`docs/research/helium-ci.md`](docs/research/helium-ci.md)
 - [`docs/ci.md`](docs/ci.md)
 
