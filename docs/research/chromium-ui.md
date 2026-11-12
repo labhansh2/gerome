@@ -9,10 +9,13 @@ Inspected Chromium commit `61040b7900126f1ade968be7041b86b1f58ed763` on the EC2 
 - `BrowserViewLayoutDelegate::TabStripType` distinguishes `kNone`, `kVertical`, and `kHorizontal` in `chrome/browser/ui/views/frame/layout/browser_view_layout_delegate.h`.
 - `BrowserViewLayoutDelegateImpl::GetTabStripType()` selects vertical mode from `VerticalTabStripStateController`; otherwise it selects horizontal mode. On macOS, content fullscreen suppresses the strip.
 - `BrowserView` constructs `VerticalTabStripRegionView`; the layout system already knows how to reserve space for it.
-- The controller stores profile state using `prefs::kVerticalTabsEnabled`, registered with a default of `false` in `chrome/browser/ui/tabs/tab_strip_prefs.cc`.
+- The controller stores profile state using `prefs::kVerticalTabsEnabled`, registered with a default of `false` upstream in `chrome/browser/ui/tabs/tab_strip_prefs.cc`.
 - macOS menu commands can toggle vertical tabs and collapse state (`chrome/browser/ui/views/frame/browser_native_widget_mac.mm`); mac-specific browser tests exist.
+- Gerome's separate `0002-gerome-chrome-ui.patch` adds the `GeromeChromeUi` feature, enabled by default. New Gerome profiles default to vertical tabs, and the existing View-menu toggle still switches to horizontal tabs.
+- The same patch unpins Tab Search by default and hides its button from both tab-strip contexts, including its temporary reveal while the Tab Search bubble is open. The underlying action remains intact for a future Gerome-owned UI.
+- On macOS, the patch lowers `GetGlassFrameTintOpacity()` by 0.10. Chromium uses a shared Glass frame for horizontal top chrome, so this also changes the toolbar's material; vertical mode changes the Glass surface behind the side strip. This is a first-pass visual compromise, not yet a strip-only background treatment.
 
-This is Chromium's own vertical-tab UI, not Gerome's design. It is a useful reference and a reversible baseline to test before adding custom tab UI. No Chromium UI source changes have been made for Gerome yet.
+`GeromeChromeUi` can be turned off with `--disable-features=GeromeChromeUi` for stock defaults/visibility. The UI patch has been compiled on the EC2 Mac and copied to `~/GeromeBuild/ui-experiment/out/Gerome/Gerome.app` with the runtime libraries required to launch it locally. Visual review and the horizontal-mode toggle test are pending.
 
 ## Main UI question
 
@@ -159,12 +162,14 @@ Important: do not break extension background/service worker/runtime internals wh
 
 ## Candidate first UI experiment
 
-Start without deleting or disabling browser features:
+The first reversible UI experiment is now implemented in `patches/chromium/0002-gerome-chrome-ui.patch`:
 
-1. Test Chromium's existing vertical-tab mode in a separate Gerome test profile, then switch back to horizontal mode to confirm the upstream layout switch is reversible.
-2. Use that source path and its `TabStripModel` integration to decide what Gerome should reuse versus replace.
-3. Add a Gerome-specific layout mode behind a runtime preference or feature flag, initially preserving the current Chromium layout as the fallback.
-4. Introduce only a minimal Gerome-owned sidebar/host when the layout seam is understood; keep the horizontal strip available until the sidebar can perform basic tab actions.
+1. Default fresh profiles to Chromium's existing vertical-tab mode while retaining the native horizontal/vertical View-menu toggle.
+2. Reduce macOS Glass tint opacity by 0.10 for the current orientation. In horizontal mode this affects the shared top-chrome surface, including the toolbar; revisit this if a tab-strip-only surface is required.
+3. Hide the Tab Search button in both strip contexts while retaining its command/action for a future Gerome-owned UI.
+4. Review on the local Mac in a fresh profile, then toggle to horizontal tabs and back. Adjust tint strength based on the visual result.
+
+Only after this baseline is evaluated should Gerome introduce a custom tab layout or sidebar. Keep the underlying `TabStripModel` and browser services intact.
 
 Keep navigation, profiles, bookmarks, downloads, DevTools, extensions, and the underlying tab model intact. The initial goal is a safe customization seam, not a redesigned browser.
 
