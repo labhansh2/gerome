@@ -1,8 +1,18 @@
 # Research: Chromium UI Areas for Gerome
 
-This document lists Chromium UI areas Gerome must understand before replacing the visible browser chrome.
+This document records Chromium UI areas Gerome must understand before replacing or extending the visible browser chrome.
 
-The purpose is to guide source inspection after Chromium is checked out. It is not yet based on local source verification.
+## Verified findings from the current Chromium checkout
+
+Inspected Chromium commit `61040b7900126f1ade968be7041b86b1f58ed763` on the EC2 Mac. Chromium already has a substantial, reversible vertical-tab implementation on macOS:
+
+- `BrowserViewLayoutDelegate::TabStripType` distinguishes `kNone`, `kVertical`, and `kHorizontal` in `chrome/browser/ui/views/frame/layout/browser_view_layout_delegate.h`.
+- `BrowserViewLayoutDelegateImpl::GetTabStripType()` selects vertical mode from `VerticalTabStripStateController`; otherwise it selects horizontal mode. On macOS, content fullscreen suppresses the strip.
+- `BrowserView` constructs `VerticalTabStripRegionView`; the layout system already knows how to reserve space for it.
+- The controller stores profile state using `prefs::kVerticalTabsEnabled`, registered with a default of `false` in `chrome/browser/ui/tabs/tab_strip_prefs.cc`.
+- macOS menu commands can toggle vertical tabs and collapse state (`chrome/browser/ui/views/frame/browser_native_widget_mac.mm`); mac-specific browser tests exist.
+
+This is Chromium's own vertical-tab UI, not Gerome's design. It is a useful reference and a reversible baseline to test before adding custom tab UI. No Chromium UI source changes have been made for Gerome yet.
 
 ## Main UI question
 
@@ -147,15 +157,16 @@ Research questions:
 
 Important: do not break extension background/service worker/runtime internals while changing visible chrome.
 
-## Candidate Milestone 2 experiment
+## Candidate first UI experiment
 
-After Milestone 1 succeeds, create a guarded Gerome layout experiment:
+Start without deleting or disabling browser features:
 
-- Add a build flag or feature flag.
-- Hide/suppress horizontal tab strip presentation.
-- Keep tab model intact.
-- Avoid changing extension internals.
-- Add no Gerome sidebar yet, or add only a placeholder left panel.
+1. Test Chromium's existing vertical-tab mode in a separate Gerome test profile, then switch back to horizontal mode to confirm the upstream layout switch is reversible.
+2. Use that source path and its `TabStripModel` integration to decide what Gerome should reuse versus replace.
+3. Add a Gerome-specific layout mode behind a runtime preference or feature flag, initially preserving the current Chromium layout as the fallback.
+4. Introduce only a minimal Gerome-owned sidebar/host when the layout seam is understood; keep the horizontal strip available until the sidebar can perform basic tab actions.
+
+Keep navigation, profiles, bookmarks, downloads, DevTools, extensions, and the underlying tab model intact. The initial goal is a safe customization seam, not a redesigned browser.
 
 ## Source inspection checklist after checkout
 
