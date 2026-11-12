@@ -27,7 +27,17 @@ This is deliberately not an automatic EC2 lifecycle workflow. An EC2 Mac dedicat
 
 ## Current limitation
 
-The manual build workflow is a safe trigger skeleton, not proof that the AWS runner is configured or that Chromium builds successfully. We have only syntax-checked the shell scripts so far. Before using it for the first real build, manually provision the Mac host, install Xcode/depot_tools, prepare the source checkout and adequate EBS storage, configure a trusted runner, then run a deliberate Milestone 1 build.
+The manual build workflow is a trigger skeleton: the EC2 Mac has successfully built vanilla and branded Chromium via SSH, but it is not configured as a GitHub Actions runner and the workflow has not been tested end to end. Before dispatching it, configure a trusted runner, its Xcode environment, and the existing checkout; verify the checkout revision and patch state. The workflow only builds committed changes on `main`, not uncommitted local work.
+
+## Verified EC2 Mac build (November 2026)
+
+- Chromium revision: `61040b7900126f1ade968be7041b86b1f58ed763`.
+- Host: Apple Silicon M2, macOS 15.8 (24H23), Xcode 26.2 (17C52), macOS SDK 26.2, and Metal Toolchain 17C7003j. Set `DEVELOPER_DIR` to the installed Xcode's `Contents/Developer`. Xcode first-launch setup and the separately installed Metal Toolchain were required.
+- Checkout: `$HOME/chromium/src`; `depot_tools`: `$HOME/chromium/depot_tools`; build output: `out/Gerome`.
+- The working `args.gn` contains `is_debug = false`, `is_component_build = true`, `symbol_level = 0`, `target_cpu = "arm64"`, and `use_lld = false`. `scripts/build-macos.sh` preserves an existing `args.gn` unless `GN_ARGS` is explicitly provided; replacing these arguments may trigger a large rebuild.
+- After applying the branding patch, `autoninja -C out/Gerome -j8 chrome` succeeded incrementally and produced `Gerome.app`. A component build depends on libraries next to the app, so copying the app bundle alone is insufficient. The generated app reports bundle ID `org.chromium.Chromium`; use a separate `--user-data-dir` for testing until profile isolation is designed.
+- The vanilla and branded executables' `--version` commands succeeded. The branded app process was started on the local Mac with a separate test profile; browsing and extension smoke tests remain outstanding.
+- Stopping an EC2 instance does not release its Dedicated Host. The current instance's root EBS volume is set to delete on termination, so preserve any needed checkout and build output before terminating it. Host and storage charges must be considered separately.
 
 ## Why not build every push?
 

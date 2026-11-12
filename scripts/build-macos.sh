@@ -25,11 +25,19 @@ fi
 
 cd "$CHROMIUM_ROOT"
 
-GN_ARGS="${GN_ARGS:-is_debug=false symbol_level=1}"
-
 echo "Chromium root: $CHROMIUM_ROOT"
 echo "Build dir: $GEROME_BUILD_DIR"
-echo "GN args: $GN_ARGS"
 
-gn gen "$GEROME_BUILD_DIR" --args="$GN_ARGS"
+if [[ -n "${GN_ARGS:-}" ]]; then
+  echo "GN args override: $GN_ARGS"
+  gn gen "$GEROME_BUILD_DIR" --args="$GN_ARGS"
+elif [[ -f "$GEROME_BUILD_DIR/args.gn" ]]; then
+  echo "Preserving existing $GEROME_BUILD_DIR/args.gn"
+  gn gen "$GEROME_BUILD_DIR"
+else
+  GN_ARGS='is_debug=false symbol_level=1'
+  echo "Initial GN args: $GN_ARGS"
+  gn gen "$GEROME_BUILD_DIR" --args="$GN_ARGS"
+fi
+
 autoninja -C "$GEROME_BUILD_DIR" chrome
