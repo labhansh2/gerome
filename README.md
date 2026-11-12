@@ -6,9 +6,9 @@ The goal is to keep Chromium's web platform strengths — Blink, V8, networking,
 
 ## Current status
 
-Milestone 0: research and planning.
-
-We are intentionally planning the Chromium path directly rather than starting with an Electron prototype or Chrome extension.
+- **Milestone 0 — complete:** research, architecture, and patch strategy are documented.
+- **Milestone 1 — in progress:** Chromium `160.0.8157.0` has been built from source as `Gerome.app` and tested on a local Mac. Basic browsing works.
+- The initial branding patch changes the product/app name to Gerome only. The icon and bundle ID remain Chromium's for now.
 
 ## Docs
 
@@ -26,7 +26,7 @@ We are intentionally planning the Chromium path directly rather than starting wi
 
 ## Scripts
 
-The scripts are prepared for Milestone 1. Lightweight checks run on pushes and pull requests; Chromium builds are manual-only and require an already configured self-hosted Mac runner. See [`docs/ci.md`](docs/ci.md).
+Lightweight checks run on pushes and pull requests. A manual Mac-build workflow is present but its self-hosted runner and artifact handoff are not configured yet. Builds currently use the persistent Chromium checkout and incremental build cache on the EC2 Mac via SSH. See [`docs/ci.md`](docs/ci.md).
 
 - `scripts/bootstrap-chromium-macos.sh` — gated bootstrap for Chromium source.
 - `scripts/apply-patches.sh` — apply Gerome patches in order.
