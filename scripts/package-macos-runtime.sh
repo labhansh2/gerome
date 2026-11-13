@@ -21,6 +21,20 @@ rm -rf "$PACKAGE_DIR" "$ARCHIVE"
 mkdir -p "$PACKAGE_DIR"
 
 ditto "$APP_PATH" "$PACKAGE_DIR/Gerome.app"
+
+# Chromium's macOS path provider honors this outer-bundle key. Give every
+# packaged build its own profile root without deleting or migrating user data.
+# The same artifact retains its data across restarts, copies, and downloads.
+build_id="${GITHUB_RUN_ID:-$(uuidgen)}-${GITHUB_RUN_ATTEMPT:-1}"
+if [[ ! "$build_id" =~ ^[A-Za-z0-9-]+$ ]]; then
+  echo "Invalid build identifier: $build_id" >&2
+  exit 1
+fi
+plist="$PACKAGE_DIR/Gerome.app/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c 'Delete :CrProductDirName' "$plist" 2>/dev/null || true
+/usr/libexec/PlistBuddy -c "Add :CrProductDirName string Gerome/Development Builds/$build_id" "$plist"
+echo "Isolated profile: ~/Library/Application Support/Gerome/Development Builds/$build_id"
+
 lib_count=0
 for library in "$BUILD_ROOT"/*.dylib; do
   [[ -f "$library" ]] || continue

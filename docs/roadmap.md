@@ -128,6 +128,7 @@ Exit criteria:
 
 ## Later milestones
 
+- New landing tab
 - Theme system.
 - Polished compact UI.
 - Split view.
