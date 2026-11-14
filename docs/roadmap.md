@@ -137,4 +137,6 @@ Exit criteria:
 - Settings UI.
 - Extension toolbar integration.
 - Updates/signing/distribution.
+- Before distribution, choose a stable Gerome-owned macOS bundle ID and profile strategy; test migration, Keychain access, permissions, and signing before changing existing identities.
+- Audit localized branding and evaluate a Helium-inspired localization pipeline when broader language support is needed; preserve Chromium attribution and compatibility references.
 - Security review.

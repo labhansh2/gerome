@@ -1,8 +1,8 @@
 # Branding implementation status
 
-`0003-gerome-glass-startup.patch` is an initial branding and UI pass, not an exhaustive audit of Chromium surfaces. It changes Chromium's branded English source messages to Gerome, sets the Gerome glass tint alpha to 0.60, bypasses the ordinary startup profile picker, and keeps glass enabled during Battery Saver, fullscreen, extension themes, and across normal browser windows. The behavior is gated by `GeromeChromeUi`.
+`0003-gerome-branding-strings.patch` changes Chromium's branded English source messages to Gerome; it is not an exhaustive audit of Chromium surfaces. `0004-gerome-glass-startup.patch` sets the Gerome glass tint alpha to 0.25, bypasses the ordinary startup profile picker, and keeps glass enabled during Battery Saver, fullscreen, extension themes, and across normal browser windows. The UI behavior is gated by `GeromeChromeUi`.
 
-`scripts/apply-branding-macos.sh` generates the macOS icon resources and raster product logos from the black G concept in `gerome/resources/branding/app-icon.png`. CI runs it after applying patches. The original concepts remain in `docs/branding/concepts/`.
+`scripts/apply-branding-macos.sh` generates the macOS icon resources and raster and SVG product logos from the black G concept in `gerome/resources/branding/app-icon.png`. CI runs it after applying patches. The original concepts remain in `docs/branding/concepts/`.
 
 The packaged CI app has an isolated profile directory selected by `CrProductDirName` in its outer Info.plist: `~/Library/Application Support/Gerome/Development Builds/<run-id>-<attempt>`. Every workflow run/attempt gets a fresh profile; restarting or re-downloading the same build retains that build's data. Older profiles are not deleted. Explicit `--user-data-dir` overrides still work. Unpackaged developer builds do not receive this isolation automatically.
 

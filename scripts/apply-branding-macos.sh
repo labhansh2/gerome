@@ -29,4 +29,11 @@ cp "$tmp/output/AppIcon.icns" "$theme/mac/app.icns"
 for size in 16 24 48 64 128 256; do
   sips -z "$size" "$size" "$art" --out "$theme/product_logo_${size}.png" >/dev/null
 done
+# The first-run WebUI uses a separate animated SVG, not the PNG product icons.
+# Use the same artwork for both SVG resources so WebUI branding stays in sync.
+encoded_icon="$(base64 < "$theme/product_logo_256.png" | tr -d '\n')"
+for logo in product_logo.svg product_logo_animation.svg; do
+  [[ -f "$theme/$logo" ]] || { echo "Missing Chromium resource: $theme/$logo" >&2; exit 1; }
+  printf '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 256 256"><image width="256" height="256" xlink:href="data:image/png;base64,%s"/></svg>\n' "$encoded_icon" > "$theme/$logo"
+done
 echo "Generated Gerome macOS app and product icons."

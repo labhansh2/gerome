@@ -1,0 +1,109 @@
+diff --git a/chrome/browser/ui/startup/startup_browser_creator.cc b/chrome/browser/ui/startup/startup_browser_creator.cc
+index 1e46bbd..34780d5 100644
+--- a/chrome/browser/ui/startup/startup_browser_creator.cc
++++ b/chrome/browser/ui/startup/startup_browser_creator.cc
+@@ -1806,7 +1806,8 @@ StartupProfilePathInfo GetStartupProfilePath(
+   return {.path = profile_manager->GetLastUsedProfileDir(),
+           .mode = StartupProfileMode::kBrowserWindow};
+ #else
+-  if (ignore_profile_picker) {
++  if (ignore_profile_picker ||
++      base::FeatureList::IsEnabled(features::kGeromeChromeUi)) {
+     return {.path = profile_manager->GetLastUsedProfileDir(),
+             .mode = StartupProfileMode::kBrowserWindow};
+   }
+diff --git a/chrome/browser/ui/views/frame/BUILD.gn b/chrome/browser/ui/views/frame/BUILD.gn
+index c4c941a..30081c5 100644
+--- a/chrome/browser/ui/views/frame/BUILD.gn
++++ b/chrome/browser/ui/views/frame/BUILD.gn
+@@ -617,6 +617,7 @@ source_set("glass_frame_service") {
+   deps = [
+     ":safe_invoke",
+     "//base",
++    "//chrome/browser/ui:ui_features",
+     "//chrome/browser:browser_process",
+     "//chrome/browser:global_features",
+     "//chrome/browser/media/webrtc",
+diff --git a/chrome/browser/ui/views/frame/browser_native_widget_mac.mm b/chrome/browser/ui/views/frame/browser_native_widget_mac.mm
+index 2bbbcd4..389c512 100644
+--- a/chrome/browser/ui/views/frame/browser_native_widget_mac.mm
++++ b/chrome/browser/ui/views/frame/browser_native_widget_mac.mm
+@@ -123,10 +123,8 @@ bool ShouldHandleKeyboardEvent(const input::NativeWebKeyboardEvent& event) {
+ 
+   double opacity = kDefaultOpacities[is_vertical_tabs][is_dark_mode];
+   if (base::FeatureList::IsEnabled(features::kGeromeChromeUi)) {
+-    // A subtle reduction lets more of the underlying macOS material show
+-    // through the browser chrome while retaining the existing light/dark and
+-    // horizontal/vertical tuning.
+-    opacity -= 0.10;
++    // Keep a light tint over the native glass in both tab-strip orientations.
++    return 0.25;
+   }
+   if (are_multiple_profiles_open) {
+     const double multiple_open_profiles_opacity_increase = 0.05;
+diff --git a/chrome/browser/ui/views/frame/glass_frame_service.cc b/chrome/browser/ui/views/frame/glass_frame_service.cc
+index 8936f80..76ea386 100644
+--- a/chrome/browser/ui/views/frame/glass_frame_service.cc
++++ b/chrome/browser/ui/views/frame/glass_frame_service.cc
+@@ -28,6 +28,7 @@
+ #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
++#include "chrome/browser/ui/ui_features.h"
+ #include "chrome/browser/ui/exclusive_access/exclusive_access_context.h"
+ #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
+ #include "chrome/browser/ui/exclusive_access/fullscreen_controller.h"
+@@ -156,7 +157,8 @@ GlassFrameService::GlassFrameService(BrowserProcess& process)
+       [this](BrowserWindowInterface* browser) {
+         MaybeTrackBrowser(browser);
+         if (IsGlassFrameAllowed() &&
+-            eligible_browsers_.size() < kMaxGlassWindows &&
++            (base::FeatureList::IsEnabled(features::kGeromeChromeUi) ||
++             eligible_browsers_.size() < kMaxGlassWindows) &&
+             IsBrowserEligibleForGlass(browser)) {
+           eligible_browsers_.insert(browser);
+         }
+@@ -196,8 +198,11 @@ bool GlassFrameService::HasMultipleOpenProfiles() const {
+ }
+ 
+ bool GlassFrameService::IsGlassFrameAllowed() {
+-  return is_glass_frame_enabled_ && !is_battery_saver_mode_active_ &&
+-         window_capturing_web_contents_.empty();
++  // Preserve Chromium's opaque capture fallback: Viz cannot capture the native
++  // glass background and would otherwise render it black.
++  return is_glass_frame_enabled_ && window_capturing_web_contents_.empty() &&
++         (base::FeatureList::IsEnabled(features::kGeromeChromeUi) ||
++          !is_battery_saver_mode_active_);
+ }
+ 
+ void GlassFrameService::OnBrowserCreated(BrowserWindowInterface* browser) {
+@@ -275,6 +280,9 @@ bool GlassFrameService::IsBrowserEligibleForGlass(
+   if (!tracked_browsers_.contains(browser)) {
+     return false;
+   }
++  if (base::FeatureList::IsEnabled(features::kGeromeChromeUi)) {
++    return true;
++  }
+   // Skip windows currently in fullscreen mode (browser or tab/video
+   // fullscreen).
+   if (SafeInvoke(ExclusiveAccessManager::From(browser))
+@@ -304,13 +312,17 @@ GlassFrameService::GetEligibleBrowserWindowInterfaces() {
+       [&activation_ordered_eligible_browsers,
+        this](BrowserWindowInterface* browser) {
+         // Stop iterating once the maximum number of glass windows is reached.
+-        if (activation_ordered_eligible_browsers.size() >= kMaxGlassWindows) {
++        const bool unlimited =
++            base::FeatureList::IsEnabled(features::kGeromeChromeUi);
++        if (!unlimited &&
++            activation_ordered_eligible_browsers.size() >= kMaxGlassWindows) {
+           return false;
+         }
+         if (IsBrowserEligibleForGlass(browser)) {
+           activation_ordered_eligible_browsers.insert(browser);
+         }
+-        return activation_ordered_eligible_browsers.size() < kMaxGlassWindows;
++        return unlimited ||
++               activation_ordered_eligible_browsers.size() < kMaxGlassWindows;
+       },
+       BrowserCollection::Order::kActivation);
+   return activation_ordered_eligible_browsers;
