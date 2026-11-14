@@ -10,6 +10,8 @@ Gerome Chromium patches live here in lexical application order.
 
 `0004-gerome-glass-startup.patch` adjusts the glass tint to 25% and changes startup and glass eligibility behavior under `GeromeChromeUi`.
 
+`0005-gerome-vertical-tab-strip-layout.patch` changes the macOS vertical-tab layout: an inset content surface in normal windows, edge-to-edge fullscreen content, a toolbar toggle and edge-triggered overlay when collapsed, and full-window native glass behind the margins. It retains Chromium's opaque capture fallback. The patch includes interactive layout coverage; it has not yet been built or visually verified on a running app. Check normal and fullscreen transitions, edge hover, tab drag and keyboard focus, bookmarks/side panels, horizontal tabs, website fullscreen and screen capture after building. The layout and macOS immersive-window integration are sensitive to upstream Chromium changes.
+
 The glass tint is applied to Chromium's shared macOS Glass frame: in horizontal mode it covers the combined top-chrome surface, including the toolbar, rather than a tab-strip-only layer. This is an intentional first-pass visual experiment and should be reviewed on-device.
 
 The patch series targets Chromium `61040b7900126f1ade968be7041b86b1f58ed763`. Keep branding and UI experiments as separate patches.
