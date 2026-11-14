@@ -115,6 +115,10 @@ Likely Gerome-owned surfaces:
 - New tab page.
 - Theme system.
 
+## Current implementation boundary
+
+The present vertical-tab work is an incremental adaptation of Chromium's native tab UI and browser-window layout, gated by `GeromeChromeUi`; it is not yet the full Gerome-owned sidebar/WebUI architecture described above. This keeps the existing tab model, session behavior, and extension machinery in place while the macOS layout is evaluated. Treat the feature as reversible and keep the proposed WebUI/data bridge and workspace model as future architecture, not existing capability. See `patches/chromium/README.md` for the current patch behavior and its verification status.
+
 ## Extension support strategy
 
 Chrome extension support is desirable for the personal browser goal. Therefore, the safest strategy is to preserve Chromium's extension stack as much as possible.

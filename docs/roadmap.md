@@ -4,7 +4,7 @@ This roadmap is intentionally milestone-based. The project should prove one laye
 
 ## Milestone 0: Research and planning
 
-Status: current.
+Status: complete.
 
 Goal: understand the Chromium surface area we need to touch and define a patch strategy before downloading/building the full source tree.
 
@@ -31,9 +31,11 @@ Exit criteria:
 - We have an initial patch list for Milestone 1.
 - We understand the hardware and disk requirements enough to proceed.
 
-## Milestone 1: Build vanilla Chromium with Gerome branding
+## Milestone 1: Build Chromium with Gerome branding
 
-Goal: build Chromium locally on macOS and prove we can carry a tiny Gerome patch set.
+Status: build path proven; branding and product verification remain in progress.
+
+Goal: build Chromium on macOS and prove we can carry a Gerome patch set.
 
 Deliverables:
 
@@ -57,9 +59,11 @@ Exit criteria:
 - Extension system remains present.
 - Patch can be removed/reapplied cleanly.
 
-## Milestone 2: Identify and suppress default horizontal tab chrome
+## Milestone 2: Adapt Chromium's tab chrome for vertical use
 
-Goal: understand and minimally alter Chrome's top tab strip and toolbar layout.
+Status: active experiment. Reversible vertical-tab defaults and a macOS vertical-tab layout patch exist; the latest layout patch still needs an incremental build and focused visual/interaction testing.
+
+Goal: understand and minimally adapt Chromium's tab strip and toolbar/window layout.
 
 Deliverables:
 
@@ -74,7 +78,9 @@ Exit criteria:
 - Multiple tabs still work internally.
 - No major extension/session regressions.
 
-## Milestone 3: Gerome sidebar prototype inside Chromium
+## Milestone 3: Gerome-owned sidebar prototype inside Chromium
+
+Status: planned; the current vertical-tab work adapts Chromium's native UI and does not yet constitute a Gerome-owned WebUI sidebar.
 
 Goal: create the first real Gerome-owned UI surface.
 
