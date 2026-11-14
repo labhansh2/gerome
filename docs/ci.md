@@ -24,13 +24,15 @@ Each run checks the pinned Chromium revision, resets tracked source changes to t
 
 The archive includes the app and its sibling runtime dylibs; put them together in one directory when launching. This workflow never provisions, starts, stops, or releases the EC2 host. The Dedicated Host continues to incur charges while allocated, even if its instance is stopped. Self-hosted runners execute repository code, so keep this runner restricted to trusted `main` builds and do not attach it to pull-request workflows.
 
-## Current limitation and deferred distribution build
+## Persistent build host, artifact, and deferred distribution
 
-The EC2 Mac is registered as the repository's self-hosted runner (`gerome-mac-build-ec2`) and is online. The workflow and packaging scripts are implemented locally, but an end-to-end Actions run still requires these changes to be committed and pushed. CI only sees committed repository changes, never uncommitted local patches.
+The repository runner (`gerome-mac-build-ec2`) uses an existing Apple Silicon EC2 Mac with a persistent Chromium checkout and `out/Gerome` build cache. Jobs reuse these large assets; they do not provision, start, stop, or release the instance or Dedicated Host. The Dedicated Host continues to incur charges while allocated, including between jobs. Confirm current host and runner state before relying on them. The runner executes repository code with host-level privileges, so it remains restricted to trusted `main` builds and manual dispatch; do not attach it to untrusted pull-request workflows.
 
-The current `out/Gerome` uses `is_component_build = true`, which preserves fast incremental builds but leaves runtime dylibs beside `Gerome.app`. `scripts/package-macos-runtime.sh` packages the app and those sibling dylibs together; `scripts/fetch-macos-build.sh` downloads and extracts that package from a workflow run.
+The workflow resets tracked Chromium changes to the configured pin before applying committed Gerome patches, but preserves ignored build output. CI sees only the checked-out commit, never local uncommitted edits. Manual SSH iterations share the same checkout and cache and must not run concurrently with Actions builds. A workflow cancellation/concurrency setting is not a lock for SSH work.
 
-When Gerome is ready for distribution beyond local testing, revisit a separate `is_component_build = false` build directory. Chromium's `chrome/installer/mac/signing/README.md` says its signing pipeline requires a static/non-component build, and `chrome/BUILD.gn` describes the external libraries used by component builds. A standalone app and formal distribution are distinct goals: Developer ID signing/notarization and product identity (bundle ID/icon) remain deferred.
+The current `out/Gerome` uses `is_component_build = true`, preserving faster incremental builds while requiring the runtime dylibs beside `Gerome.app`. Packaging assigns each run/attempt its own profile root under `~/Library/Application Support/Gerome/Development Builds/`; it does not delete older profiles. `scripts/fetch-macos-build.sh <workflow-run-id>` downloads and extracts the artifact locally. Keep the app and sibling dylibs together when launching.
+
+A prior end-to-end Actions build completed successfully (run `43289839268`); check the workflow and current run state rather than assuming the runner is online. For distribution beyond local testing, revisit a separate `is_component_build = false` build directory. Signing/notarization and final bundle identity remain deferred.
 
 ## Verified EC2 Mac build (November 2026)
 
@@ -38,9 +40,9 @@ When Gerome is ready for distribution beyond local testing, revisit a separate `
 - Host: Apple Silicon M2, macOS 15.8 (24H23), Xcode 26.2 (17C52), macOS SDK 26.2, and Metal Toolchain 17C7003j. Set `DEVELOPER_DIR` to the installed Xcode's `Contents/Developer`. Xcode first-launch setup and the separately installed Metal Toolchain were required.
 - Checkout: `$HOME/chromium/src`; `depot_tools`: `$HOME/chromium/depot_tools`; build output: `out/Gerome`.
 - The working `args.gn` contains `is_debug = false`, `is_component_build = true`, `symbol_level = 0`, `target_cpu = "arm64"`, and `use_lld = false`. `scripts/build-macos.sh` preserves an existing `args.gn` unless `GN_ARGS` is explicitly provided; replacing these arguments may trigger a large rebuild.
-- After applying the branding patch, `autoninja -C out/Gerome -j8 chrome` succeeded incrementally and produced `Gerome.app`. A component build depends on libraries next to the app, so copying the app bundle alone is insufficient. The generated app reports bundle ID `org.chromium.Chromium`; use a separate `--user-data-dir` for testing until profile isolation is designed.
-- The vanilla and branded executables' `--version` commands succeeded. The branded app process was started on the local Mac with a separate test profile; browsing and extension smoke tests remain outstanding.
-- Stopping an EC2 instance does not release its Dedicated Host. The current instance's root EBS volume is set to delete on termination, so preserve any needed checkout and build output before terminating it. Host and storage charges must be considered separately.
+- Incremental builds have produced `Gerome.app`; a component build depends on libraries next to the app, so copying the app bundle alone is insufficient. The generated app retains Chromium's bundle ID; a stable Gerome-owned bundle identity remains deferred. CI-packaged builds use `CrProductDirName` to keep each workflow run/attempt in a separate profile root; this does not delete existing profiles.
+- A packaged build was downloaded locally and basic browsing was verified. Extension smoke tests and broad GUI/branding checks remain outstanding.
+- Stopping an EC2 instance does not release its Dedicated Host. The root EBS volume was reported configured to delete on termination, so preserve any needed checkout and build output before any explicitly approved termination. Host and storage charges must be considered separately.
 
 ## Why not build every push?
 
