@@ -1,8 +1,91 @@
+diff --git a/chrome/browser/ui/views/frame/BUILD.gn b/chrome/browser/ui/views/frame/BUILD.gn
+index 30081c5..2368ad4 100644
+--- a/chrome/browser/ui/views/frame/BUILD.gn
++++ b/chrome/browser/ui/views/frame/BUILD.gn
+@@ -1944,6 +1944,7 @@ if (is_mac) {
+       "//chrome/browser/themes",
+       "//chrome/browser/ui:fullscreen_util_mac",
+       "//chrome/browser/ui:layout_constants",
++      "//chrome/browser/ui:ui_features",
+       "//chrome/browser/ui:view_ids",
+       "//chrome/browser/ui/browser_window",
+       "//chrome/browser/ui/cocoa",
+@@ -2052,6 +2053,7 @@ if (is_mac) {
+       "//base",
+       "//chrome/browser/ui/browser_window",
+       "//chrome/browser/ui/immersive:immersive_mode_controller",
++      "//components/prefs",
+       "//components/remote_cocoa/app_shim",
+       "//components/remote_cocoa/common:mojo",
+       "//ui/gfx/geometry",
+@@ -2068,12 +2070,15 @@ if (is_mac) {
+       ":top_container_view",
+       "//base",
+       "//chrome/browser/glic",
++      "//chrome/browser/profiles:profile",
+       "//chrome/browser/ui:fullscreen_util_mac",
++      "//chrome/browser/ui:ui_features",
+       "//chrome/browser/ui/browser_window",
+       "//chrome/browser/ui/find_bar",
+       "//chrome/browser/ui/views/frame:browser_view_header",
+       "//chrome/browser/ui/views/infobars",
+       "//chrome/browser/ui/views/omnibox",
++      "//chrome/common:constants",
+       "//components/constrained_window",
+       "//components/remote_cocoa/app_shim:features",
+       "//ui/gfx/geometry",
+diff --git a/chrome/browser/ui/views/frame/browser_frame_view_mac.mm b/chrome/browser/ui/views/frame/browser_frame_view_mac.mm
+index 0a99f10..f234737 100644
+--- a/chrome/browser/ui/views/frame/browser_frame_view_mac.mm
++++ b/chrome/browser/ui/views/frame/browser_frame_view_mac.mm
+@@ -3,6 +3,8 @@
+ // found in the LICENSE file.
+ 
+ #include "chrome/browser/ui/views/frame/browser_frame_view_mac.h"
++#include "base/feature_list.h"
++#include "chrome/browser/ui/ui_features.h"
+ 
+ #include <algorithm>
+ #include <vector>
+@@ -494,6 +496,18 @@ FullscreenToolbarStyle GetUserPreferredToolbarStyle(bool always_show) {
+   }
+   // LINT.ThenChange(//chrome/browser/ui/views/frame/immersive_mode_controller_mac.mm:MacTabStripInsets)
+ 
++  if (base::FeatureList::IsEnabled(features::kGeromeChromeUi) &&
++      GetBrowserView()->ShouldDrawVerticalTabStrip() &&
++      !GetBrowserView()->IsFullscreen()) {
++    const float row_center =
++        8.0f +
++        GetBrowserView()->GetFrameElementInfo().toolbar_minimum_height / 2.0f;
++    result.bounds.set_y(row_center - result.bounds.height() / 2.0f);
++    // The toolbar already has its own outer inset; do not grow its row again
++    // when reserving the native controls' updated hit-test bounds.
++    result.margins.set_bottom(0);
++  }
++
+   // Mirror for when caption buttons are on the "wrong" side.
+   if (!CaptionButtonsOnLeadingEdge()) {
+     result.bounds.set_x(width() - (result.bounds.x() + result.bounds.width()));
 diff --git a/chrome/browser/ui/views/frame/browser_native_widget_mac.mm b/chrome/browser/ui/views/frame/browser_native_widget_mac.mm
-index 618286f..14f68af 100644
+index 618286f..9c56ba1 100644
 --- a/chrome/browser/ui/views/frame/browser_native_widget_mac.mm
 +++ b/chrome/browser/ui/views/frame/browser_native_widget_mac.mm
-@@ -329,6 +329,12 @@ - (NSTouchBar*)makeTouchBar {
+@@ -289,6 +289,14 @@ - (NSTouchBar*)makeTouchBar {
+         std::max(top_element_info.tabstrip_preferred_height,
+                  top_element_info.toolbar_minimum_height) +
+         browser_view_->browser_widget()->GetFrameView()->GetTopInset(true);
++    if (base::FeatureList::IsEnabled(features::kGeromeChromeUi) &&
++        browser_view_->ShouldDrawVerticalTabStrip() &&
++        !browser_view_->IsFullscreen()) {
++      // AppKit centers the traffic lights in the titlebar. Gerome's toolbar
++      // has an 8-DIP outer inset, so center the native controls in that same
++      // row instead of Chromium's shorter minimum-height row.
++      *titlebar_height = top_element_info.toolbar_minimum_height + 16;
++    }
+     if (!browser_view_->ShouldDrawTabStrip()) {
+       *titlebar_height += kWebAppMenuMargin * 2;
+     }
+@@ -329,6 +337,12 @@ - (NSTouchBar*)makeTouchBar {
      return std::nullopt;
    }
  
@@ -15,7 +98,7 @@ index 618286f..14f68af 100644
    const int corner_padding = GetGlassCornerPadding();
    const int max_width =
        tabs::kVerticalTabStripUncollapsedMaxWidth + corner_padding;
-@@ -1182,6 +1188,9 @@ - (NSTouchBar*)makeTouchBar {
+@@ -1182,6 +1196,9 @@ - (NSTouchBar*)makeTouchBar {
    }
  
    if (opaque_background_view_) {
@@ -25,17 +108,202 @@ index 618286f..14f68af 100644
      int opaque_x = 0;
      int opaque_y = 0;
      int opaque_width = content_width;
+diff --git a/chrome/browser/ui/views/frame/immersive_mode_controller_mac.h b/chrome/browser/ui/views/frame/immersive_mode_controller_mac.h
+index e544f15..418661c 100644
+--- a/chrome/browser/ui/views/frame/immersive_mode_controller_mac.h
++++ b/chrome/browser/ui/views/frame/immersive_mode_controller_mac.h
+@@ -9,6 +9,7 @@
+ #include "base/memory/weak_ptr.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/immersive/immersive_mode_controller.h"
++#include "components/prefs/pref_change_registrar.h"
+ #include "components/remote_cocoa/common/native_widget_ns_window.mojom.h"
+ #include "ui/gfx/geometry/insets.h"
+ #include "ui/views/cocoa/immersive_mode_reveal_client.h"
+@@ -78,6 +79,7 @@ class ImmersiveModeControllerMac : public ImmersiveModeController,
+   void SetEnabled(bool enabled) override;
+   bool IsEnabled() const override;
+   bool IsRevealed() const override;
++  bool ShouldMoveTopContainerToOverlayView() const override;
+   int GetTopContainerVerticalOffset(
+       const gfx::Size& top_container_size) const override;
+   std::unique_ptr<ImmersiveRevealedLock> GetRevealedLock(
+@@ -135,6 +137,11 @@ class ImmersiveModeControllerMac : public ImmersiveModeController,
+   raw_ptr<BrowserView> browser_view_ = nullptr;  // weak
+   std::unique_ptr<ImmersiveRevealedLock> focus_lock_;
+   bool enabled_ = false;
++  // Keep always-visible Gerome chrome in the browser, under AppKit's
++  // transparent titlebar, instead of splitting the sidebar and toolbar across
++  // two native windows. Selected once on entry and retained until exit.
++  bool gerome_in_window_chrome_ = false;
++  PrefChangeRegistrar fullscreen_toolbar_pref_registrar_;
+   base::ScopedObservation<views::View, views::ViewObserver>
+       top_container_observation_{this};
+   ImmersiveModeOverlayWidgetObserver overlay_widget_observer_{this};
+diff --git a/chrome/browser/ui/views/frame/immersive_mode_controller_mac.mm b/chrome/browser/ui/views/frame/immersive_mode_controller_mac.mm
+index 34b52a6..4d9d8e1 100644
+--- a/chrome/browser/ui/views/frame/immersive_mode_controller_mac.mm
++++ b/chrome/browser/ui/views/frame/immersive_mode_controller_mac.mm
+@@ -14,17 +14,20 @@
+ #include "base/check.h"
+ #include "base/feature_list.h"
+ #include "chrome/browser/glic/widget/glic_widget.h"
++#include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/find_bar/find_bar.h"
+ #include "chrome/browser/ui/find_bar/find_bar_controller.h"
+ #include "chrome/browser/ui/fullscreen_util_mac.h"
++#include "chrome/browser/ui/ui_features.h"
+ #include "chrome/browser/ui/views/frame/browser_frame_view_mac.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+ #include "chrome/browser/ui/views/frame/tab_strip_region_view.h"
+ #include "chrome/browser/ui/views/frame/top_container_view.h"
+ #include "chrome/browser/ui/views/infobars/infobar_container_view.h"
+ #include "chrome/browser/ui/views/omnibox/omnibox_popup_presenter_base.h"
++#include "chrome/common/pref_names.h"
+ #include "components/constrained_window/constrained_window_views.h"
+ #include "components/remote_cocoa/app_shim/features.h"
+ #include "ui/gfx/geometry/insets.h"
+@@ -88,6 +91,38 @@
+ 
+ void ImmersiveModeControllerMac::Init(BrowserView* browser_view) {
+   browser_view_ = browser_view;
++  if (base::FeatureList::IsEnabled(features::kGeromeChromeUi)) {
++    fullscreen_toolbar_pref_registrar_.Init(
++        browser_view_->browser()->GetProfile()->GetPrefs());
++    fullscreen_toolbar_pref_registrar_.Add(
++        prefs::kShowFullscreenToolbar,
++        base::BindRepeating(
++            [](ImmersiveModeControllerMac* self) {
++              if (!self->enabled_ ||
++                  !self->browser_view_->ShouldDrawVerticalTabStrip()) {
++                return;
++              }
++              // Changing the fullscreen toolbar preference changes native
++              // hosting too. Tear down the old host before enabling the new
++              // one; never leave the transparent and overlay hosts active
++              // together.
++              self->SetEnabled(false);
++              self->SetEnabled(true);
++              if (auto* window = self->GetNSWindowMojo()) {
++                using ToolbarStyle =
++                    remote_cocoa::mojom::ToolbarVisibilityStyle;
++                window->UpdateToolbarVisibility(
++                    fullscreen_utils::IsInContentFullscreen(
++                        self->browser_view_->browser())
++                        ? ToolbarStyle::kNone
++                    : fullscreen_utils::IsAlwaysShowToolbarEnabled(
++                          self->browser_view_->browser())
++                        ? ToolbarStyle::kAlways
++                        : ToolbarStyle::kAutohide);
++              }
++            },
++            base::Unretained(this)));
++  }
+   focus_search_ = std::make_unique<ImmersiveModeFocusSearchMac>(browser_view);
+   browser_close_subscription_ =
+       browser_view_->browser()->RegisterBrowserDidClose(
+@@ -100,6 +135,43 @@
+     return;
+   }
+   enabled_ = enabled;
++  if (enabled) {
++    gerome_in_window_chrome_ =
++        base::FeatureList::IsEnabled(features::kGeromeChromeUi) &&
++        browser_view_->ShouldDrawVerticalTabStrip() &&
++        fullscreen_utils::IsAlwaysShowToolbarEnabled(browser_view_->browser());
++  }
++  if (gerome_in_window_chrome_) {
++    if (enabled) {
++      // AppKit reveals only its transparent titlebar. Keep navigation and the
++      // sidebar in the same coordinate space, with no native toolbar separator
++      // cutting across the sidebar's top row.
++      views::NativeWidgetMacNSWindowHost::GetFromNativeWindow(
++          browser_view_->GetWidget()->GetNativeWindow())
++          ->set_immersive_mode_reveal_client(weak_ptr_factory_.GetWeakPtr());
++      top_container_observation_.Observe(browser_view_->top_container());
++      if (auto* window = GetNSWindowMojo()) {
++        window->EnableImmersiveFullscreenWithTransparentTitlebar();
++      }
++      OnImmersiveModeToolbarRevealChanged(true);
++      for (Observer& observer : observers_) {
++        observer.OnImmersiveFullscreenEntered();
++      }
++      OnViewBoundsChanged(browser_view_->top_container());
++    } else {
++      top_container_observation_.Reset();
++      if (auto* window = GetNSWindowMojo()) {
++        window->DisableImmersiveFullscreen();
++      }
++      // There was no overlay widget or cross-widget focus traversal to undo.
++      // Still notify BrowserView so it releases its fullscreen state locks.
++      for (Observer& observer : observers_) {
++        observer.OnImmersiveFullscreenExited();
++      }
++      gerome_in_window_chrome_ = false;
++    }
++    return;
++  }
+   if (enabled) {
+     // Vertical tab strip should stay visible and will not be reparented to the
+     // tab overlay.
+@@ -278,6 +350,10 @@
+   return enabled_ && is_revealed_;
+ }
+ 
++bool ImmersiveModeControllerMac::ShouldMoveTopContainerToOverlayView() const {
++  return !gerome_in_window_chrome_;
++}
++
+ int ImmersiveModeControllerMac::GetTopContainerVerticalOffset(
+     const gfx::Size& top_container_size) const {
+   return 0;
+@@ -315,6 +391,9 @@
+ }
+ 
+ int ImmersiveModeControllerMac::GetExtraInfobarOffset() const {
++  if (gerome_in_window_chrome_) {
++    return 0;
++  }
+   if (fullscreen_utils::IsInContentFullscreen(browser_view_->browser())) {
+     return 0;
+   }
+@@ -330,6 +409,9 @@
+   if (!IsEnabled()) {
+     return;
+   }
++  if (gerome_in_window_chrome_) {
++    return;
++  }
+ 
+   if (is_content_fullscreen) {
+     // When in content fullscreen the overlay widget is not displayed. Move all
+@@ -363,6 +445,12 @@
+   if (bounds.IsEmpty()) {
+     return;
+   }
++  if (gerome_in_window_chrome_) {
++    if (auto* window = GetNSWindowMojo()) {
++      window->OnTopContainerViewBoundsChanged(bounds);
++    }
++    return;
++  }
+   overlay_height_ = bounds.height();
+   // TODO(b/475222200): Currently tab strips are duplicated when switching to
+   // vertical tabs while in immersive leaves behind the horizontal tab, and
 diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
-index 87b2cca..1421991 100644
+index 87b2cca..1861911 100644
 --- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
 +++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
-@@ -67,6 +67,15 @@
+@@ -67,6 +67,16 @@
  
  namespace {
  
 +constexpr int kGeromeContentMargin = 8;
 +constexpr int kGeromeContentRadius = 12;
-+constexpr int kGeromeEdgeHitWidth = 2;
++constexpr int kGeromeEdgeHitWidth = 12;
++constexpr int kGeromeHoverMinimumWidth = 240;
 +
 +bool IsGeromeTabStrip() {
 +  return BUILDFLAG(IS_MAC) &&
@@ -45,7 +313,7 @@ index 87b2cca..1421991 100644
  // Minimum area next to caption buttons to use as a grab handle.
  constexpr int kVerticalTabsGrabHandleSize = 40;
  
-@@ -844,6 +853,14 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+@@ -844,6 +854,14 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
    bool needs_exclusion = true;
    const HorizontalLayout& horizontal_layout = layout_data_->horizontal_layout;
  
@@ -60,37 +328,61 @@ index 87b2cca..1421991 100644
    const int target_organizer_width =
        layout_data_->tab_strip_type == TabStripType::kHorizontal
            ? organizer_panel::kOrganizerPanelDefaultWidth
-@@ -944,6 +961,29 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+@@ -944,7 +962,52 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
                      params.visual_client_area.height() -
                          vertical_tab_strip_animation.top_offset);
  
+-      if (layout_data_->window_state == WindowState::kFullscreenWithToolbar &&
++      if (gerome && is_fullscreen(layout_data_->window_state)) {
++        // No caption-button row belongs above the fullscreen sidebar.
++        vertical_tab_strip_bounds.set_y(params.visual_client_area.y());
++        vertical_tab_strip_bounds.set_height(
++            params.visual_client_area.height());
++        collapsed_vertical_tab_strip_adjustment = 0;
++      }
++      if (gerome && !gerome_collapsed && gerome_margin) {
++        // The inset content begins one margin beyond the saved strip width.
++        // Include that gutter in the strip so its resize target meets the
++        // visible content edge rather than sitting to its left.
++        vertical_tab_strip_bounds.set_width(vertical_tab_strip_bounds.width() +
++                                            gerome_margin);
++      }
++
 +      if (gerome_collapsed) {
 +        // The page never reserves space for the hover panel. Keep an invisible
 +        // hit target at the window edge while the panel is fully hidden.
 +        const double hover = vertical_tab_strip_animation.expand_on_hover_width;
-+        const int panel_width = base::ClampRound(
-+            views().vertical_tab_strip_region_view->uncollapsed_width() *
-+            hover);
++        const int panel_width = std::max(
++            kGeromeHoverMinimumWidth,
++            views().vertical_tab_strip_region_view->uncollapsed_width());
 +        const int top = params.visual_client_area.y() + gerome_margin +
 +                        (delegate().IsToolbarVisible()
 +                             ? views().toolbar->GetPreferredSize().height()
 +                             : 0) +
 +                        kGeromeContentMargin;
++        const int panel_x = params.visual_client_area.x() + gerome_margin +
++                            kGeromeContentMargin;
++        const int panel_height =
++            std::max(0, params.visual_client_area.bottom() - top -
++                            gerome_margin - kGeromeContentMargin);
++        // Keep the panel at its final width throughout the animation, so its
++        // controls do not reflow while the panel slides in from the edge.
 +        vertical_tab_strip_bounds =
-+            gfx::Rect(params.visual_client_area.x() +
-+                          (panel_width > kGeromeEdgeHitWidth
-+                               ? gerome_margin + kGeromeContentMargin
-+                               : 0),
-+                      top, std::max(kGeromeEdgeHitWidth, panel_width),
-+                      std::max(0, params.visual_client_area.bottom() - top -
-+                                      gerome_margin - kGeromeContentMargin));
++            hover > 0.0
++                ? gfx::Rect(
++                      panel_x - base::ClampRound((1.0 - hover) * panel_width),
++                      top, panel_width, panel_height)
++                : gfx::Rect(params.visual_client_area.x(), top,
++                            kGeromeEdgeHitWidth, panel_height);
 +        collapsed_vertical_tab_strip_adjustment = 0;
 +      }
 +
-       if (layout_data_->window_state == WindowState::kFullscreenWithToolbar &&
++      if (!gerome &&
++          layout_data_->window_state == WindowState::kFullscreenWithToolbar &&
            layout_data_->separator_info.adjust_for_missing_separator) {
          vertical_tab_strip_bounds.Inset(
-@@ -969,19 +1009,21 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+             gfx::Insets::TLBR(views::Separator::kThickness, 0, 0, 0));
+@@ -969,19 +1032,21 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
              gfx::Outsets::TLBR(0, 0, 0, extra_amount));
        }
  
@@ -117,7 +409,7 @@ index 87b2cca..1421991 100644
        }
      }
      layout.AddChild(views().vertical_tab_strip_region_view,
-@@ -994,7 +1036,8 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+@@ -994,7 +1059,8 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
      layout.AddChild(
          views().vertical_tab_strip_background_blur_backdrop,
          vertical_tab_strip_bounds,
@@ -127,7 +419,7 @@ index 87b2cca..1421991 100644
              layout_data_->vertical_tab_strip_animation.expand_on_hover_width >
                  0.0f);
    }
-@@ -1005,7 +1048,7 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+@@ -1005,7 +1071,7 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
      gfx::Rect corner_bounds;
      const double top_corner = layout_data_->vertical_tabs_top_corner();
      const bool top_corner_visible =
@@ -136,7 +428,7 @@ index 87b2cca..1421991 100644
          top_corner > 0.0;
  
      // The top corner is drawn when the tabstrip goes all the way to the top.
-@@ -1028,7 +1071,7 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+@@ -1028,7 +1094,7 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
      gfx::Rect corner_bounds;
      const double bottom_corner = layout_data_->vertical_tabs_bottom_corner();
      const bool bottom_corner_visible =
@@ -145,7 +437,7 @@ index 87b2cca..1421991 100644
          bottom_corner > 0.0;
      if (bottom_corner_visible) {
        auto preferred =
-@@ -1045,6 +1088,12 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+@@ -1045,6 +1111,12 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
                      bottom_corner_visible);
    }
  
@@ -158,7 +450,7 @@ index 87b2cca..1421991 100644
    // When the tabstrip isn't at the top or in constrained widths, the top
    // container is laid out before all side panels.
    if (horizontal_layout.force_top_container_to_top &&
-@@ -1344,7 +1393,10 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
+@@ -1344,7 +1416,10 @@ BrowserViewTabbedLayoutImpl::CalculateProposedLayout(
          views().vertical_tab_strip_region_view, views().browser_view);
      CHECK(tabstrip_bounds);
  
@@ -170,11 +462,18 @@ index 87b2cca..1421991 100644
      int caption_button_width = 0;
  
      // If the toolbar is not in the browser, then the exclusion isn't either.
-@@ -1435,6 +1487,18 @@ gfx::Rect BrowserViewTabbedLayoutImpl::CalculateTopContainerLayout(
+@@ -1435,6 +1510,25 @@ gfx::Rect BrowserViewTabbedLayoutImpl::CalculateTopContainerLayout(
      ProposedLayout& layout,
      BrowserLayoutParams params,
      bool needs_exclusion) const {
 +  const gfx::Rect original_area = params.visual_client_area;
++  if (IsGeromeTabStrip() &&
++      layout_data_->tab_strip_type == TabStripType::kVertical &&
++      is_fullscreen(layout_data_->window_state)) {
++    // Fullscreen caption controls live in the system's separate reveal. They
++    // must not reserve a titlebar row above Gerome's navigation toolbar.
++    needs_exclusion = false;
++  }
 +  // macOS may reparent top chrome into its immersive reveal widget. In that
 +  // widget it receives full-window bounds, so reserve the same sidebar column
 +  // that the browser's content layout reserves.
@@ -189,7 +488,7 @@ index 87b2cca..1421991 100644
    const int original_top = params.visual_client_area.y();
  
    if (IsParentedTo(views().horizontal_tab_strip_region_view,
-@@ -1497,9 +1561,16 @@ gfx::Rect BrowserViewTabbedLayoutImpl::CalculateTopContainerLayout(
+@@ -1497,9 +1591,16 @@ gfx::Rect BrowserViewTabbedLayoutImpl::CalculateTopContainerLayout(
                      layout_data_->separator_info.top_container_separator);
    }
  
@@ -209,7 +508,7 @@ index 87b2cca..1421991 100644
  }
  
  void BrowserViewTabbedLayoutImpl::ConfigureTopContainerBackground(
-@@ -1508,7 +1579,10 @@ void BrowserViewTabbedLayoutImpl::ConfigureTopContainerBackground(
+@@ -1508,7 +1609,10 @@ void BrowserViewTabbedLayoutImpl::ConfigureTopContainerBackground(
    CHECK(layout_data_);
    // The top container always draws an opaque background in tabbed browser mode
    // to avoid cracking between visual elements.
@@ -221,7 +520,7 @@ index 87b2cca..1421991 100644
  
    // In immersive mode and ChromeOS touch UI mode, the top Chrome UI is
    // parented to the `top_container()` and the frame header is not visible.
-@@ -1923,6 +1997,65 @@ void BrowserViewTabbedLayoutImpl::DoPostLayoutVisualAdjustments(
+@@ -1923,6 +2027,82 @@ void BrowserViewTabbedLayoutImpl::DoPostLayoutVisualAdjustments(
      top_container_background->SetCornerColor(frame_color);
    }
  
@@ -251,16 +550,28 @@ index 87b2cca..1421991 100644
 +    content_bottom_corners.set_lower_right(trailing_radius);
 +    views().multi_contents_view->SetBackgroundRadii(content_bottom_corners);
 +
-+    // Normal sidebar glass is supplied by AppKit at 25% tint. A 46.7%
-+    // foreground tint over that gives approximately 60% in fullscreen.
++    // Normal sidebar glass is supplied by AppKit at 25% tint. A 60%
++    // foreground tint over that gives approximately 70% in fullscreen.
 +    // Hover panels use their own blurred, more opaque surface over the page.
 +    const float alpha = !in_glass_mode() ? 1.0f
 +                        : floating_panel ? 0.72f
-+                        : fullscreen     ? 0.4667f
++                        : fullscreen     ? 0.60f
 +                                         : 0.0f;
 +    vertical_tabs_background->SetPrimaryColor(
 +        CustomCorners::ColorChoiceWithAlpha(CustomCorners::FrameTheme(),
 +                                            alpha));
++    if (fullscreen && !collapsed) {
++      // Fill the outside of the toolbar curve with the same foreground tint
++      // as the sidebar, rather than Chromium's opaque frame color. Only the
++      // parent paints this tint; the toolbar's rounded corner stays clear.
++      auto framed_corners = content_top_corners;
++      framed_corners[CornerOrientation::kTopLeading].type =
++          CustomCornersBackground::CornerType::kRoundedWithBackground;
++      top_container_background->SetCorners(framed_corners);
++      top_container_background->SetCornerColor(
++          CustomCorners::ColorChoiceWithAlpha(CustomCorners::FrameTheme(),
++                                              alpha));
++    }
 +    vertical_tabs_background->SetVisible(!collapsed || floating_panel);
 +    CustomCornersBackground::Corners panel_corners;
 +    if (floating_panel) {
@@ -274,7 +585,12 @@ index 87b2cca..1421991 100644
 +    }
 +    vertical_tabs_background->SetCorners(panel_corners);
 +    vertical_tabs_background->SetCutoutFrom({});
-+    vertical_tabs_background->SetOutline({});
++    CustomCornersBackground::Outline outline;
++    if (floating_panel) {
++      outline.color = {.color = kColorVerticalTabStripShadow, .opacity = 0.5f};
++      outline.top = outline.leading = outline.bottom = outline.trailing = true;
++    }
++    vertical_tabs_background->SetOutline(outline);
 +    vertical_tabs_background->SetUseBackgroundBlur(in_glass_mode() &&
 +                                                   floating_panel);
 +    auto* shadow = views().vertical_tab_strip_region_view->shadow_frame();
@@ -288,10 +604,14 @@ index 87b2cca..1421991 100644
        layout_data_->side_panel_content_animation.scrim_opacity);
  
 diff --git a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl_interactive_uitest.cc b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl_interactive_uitest.cc
-index a6b22aa..7f9d436 100644
+index a6b22aa..5b1ffc0 100644
 --- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl_interactive_uitest.cc
 +++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl_interactive_uitest.cc
-@@ -20,6 +20,7 @@
+@@ -17,9 +17,11 @@
+ #include "base/test/scoped_feature_list.h"
+ #include "build/build_config.h"
+ #include "chrome/browser/profiles/profile.h"
++#include "chrome/browser/ui/animation/browser_animation_controller.h"
  #include "chrome/browser/ui/browser_commands.h"
  #include "chrome/browser/ui/browser_element_identifiers.h"
  #include "chrome/browser/ui/browser_tabstrip.h"
@@ -299,22 +619,43 @@ index a6b22aa..7f9d436 100644
  #include "chrome/browser/ui/immersive/immersive_mode_controller.h"
  #include "chrome/browser/ui/layout_constants.h"
  #include "chrome/browser/ui/side_panel/side_panel_entry.h"
-@@ -45,6 +46,7 @@
+@@ -32,6 +34,7 @@
+ #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
+ #include "chrome/browser/ui/ui_features.h"
+ #include "chrome/browser/ui/views/animations/common_animation_values.h"
++#include "chrome/browser/ui/views/animations/tab_strip_animations.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+ #include "chrome/browser/ui/views/frame/contents_container_view.h"
+ #include "chrome/browser/ui/views/frame/contents_web_view.h"
+@@ -43,8 +46,11 @@
+ #include "chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h"
+ #include "chrome/browser/ui/views/side_panel/side_panel.h"
  #include "chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.h"
++#include "chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_bottom_container.h"
++#include "chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_top_container.h"
  #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
  #include "chrome/common/pref_names.h"
 +#include "chrome/test/base/ui_test_utils.h"
  #include "chrome/test/interaction/interactive_browser_test.h"
  #include "components/bookmarks/common/bookmark_bar_visibility_state.h"
  #include "components/bookmarks/common/bookmark_pref_names.h"
-@@ -413,6 +415,91 @@ class BrowserViewTabbedLayoutImplUiTest : public InteractiveBrowserTest {
+@@ -64,6 +70,7 @@
+ #include "ui/gfx/animation/animation.h"
+ #include "ui/gfx/geometry/rect.h"
+ #include "ui/gfx/geometry/size.h"
++#include "ui/views/controls/resize_area.h"
+ #include "ui/views/controls/webview/webview.h"
+ #include "ui/views/layout/fill_layout.h"
+ #include "ui/views/view.h"
+@@ -413,6 +420,180 @@ class BrowserViewTabbedLayoutImplUiTest : public InteractiveBrowserTest {
  DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(BrowserViewTabbedLayoutImplUiTest,
                                        kSidePanelTestElement);
  
 +#if BUILDFLAG(IS_MAC)
 +class GeromeTabStripLayoutUiTest : public BrowserViewTabbedLayoutImplUiTest {
 + public:
-+  GeromeTabStripLayoutUiTest() {
++  explicit GeromeTabStripLayoutUiTest(bool disable_animations = true)
++      : BrowserViewTabbedLayoutImplUiTest(disable_animations) {
 +    features_.InitAndEnableFeature(features::kGeromeChromeUi);
 +  }
 +
@@ -324,6 +665,8 @@ index a6b22aa..7f9d436 100644
 +    controller->SetVerticalTabsEnabled(true);
 +    controller->RequestCollapse(false);
 +    if (fullscreen) {
++      browser()->GetProfile()->GetPrefs()->SetBoolean(
++          prefs::kShowFullscreenToolbar, true);
 +      BrowserWindowFullscreenController::From(browser())
 +          ->set_should_hide_ui_for_fullscreen_for_testing(false);
 +      ui_test_utils::ToggleFullscreenModeAndWait(browser());
@@ -338,6 +681,35 @@ index a6b22aa..7f9d436 100644
 +    EXPECT_GE(expanded.x(), strip->GetBoundsInScreen().right());
 +    EXPECT_EQ(expanded.right(), browser_bounds.right() - margin);
 +    EXPECT_EQ(expanded.bottom(), browser_bounds.bottom() - margin);
++    views::ResizeArea* resize_area = nullptr;
++    for (const auto& child : strip->children()) {
++      if (auto* area = views::AsViewClass<views::ResizeArea>(child.get())) {
++        resize_area = area;
++        break;
++      }
++    }
++    ASSERT_TRUE(resize_area);
++    EXPECT_TRUE(resize_area->IsDrawn());
++    EXPECT_EQ(resize_area->GetBoundsInScreen().right(), expanded.x());
++    bool has_visible_grip = false;
++    for (const auto& child : resize_area->children()) {
++      has_visible_grip |=
++          child->IsDrawn() && child->width() == 2 && child->height() == 32;
++    }
++    EXPECT_TRUE(has_visible_grip);
++    if (fullscreen) {
++      EXPECT_EQ(browser_view->top_container()->parent(), browser_view);
++      EXPECT_EQ(strip->GetBoundsInScreen().y(),
++                browser_view->toolbar()->GetBoundsInScreen().y());
++      EXPECT_EQ(strip->GetTopContainer()
++                    ->GetCollapseButton()
++                    ->GetBoundsInScreen()
++                    .CenterPoint()
++                    .y(),
++                browser_view->toolbar()->GetBoundsInScreen().CenterPoint().y());
++      EXPECT_EQ(strip->GetTopContainer()->height(),
++                browser_view->toolbar()->height());
++    }
 +
 +    // The same action must work first in the sidebar, then in the toolbar.
 +    RunTestSequence(
@@ -346,7 +718,7 @@ index a6b22aa..7f9d436 100644
 +                  [browser_view](views::View* button) {
 +                    return browser_view->toolbar()->Contains(button);
 +                  }));
-+    EXPECT_EQ(strip->width(), 2);
++    EXPECT_EQ(strip->width(), 12);
 +    const gfx::Rect collapsed =
 +        browser_view->contents_container()->GetBoundsInScreen();
 +    EXPECT_EQ(collapsed.x(), browser_bounds.x() + margin);
@@ -365,20 +737,35 @@ index a6b22aa..7f9d436 100644
 +              browser_view->contents_container()->GetBoundsInScreen());
 +    EXPECT_GT(strip->GetBoundsInScreen().x(), collapsed.x());
 +    EXPECT_LT(strip->GetBoundsInScreen().bottom(), collapsed.bottom());
-+    EXPECT_GE(strip->GetBoundsInScreen().y(),
-+              browser_view->toolbar()->GetBoundsInScreen().bottom());
++    if (fullscreen) {
++      EXPECT_EQ(strip->GetBoundsInScreen().y(),
++                browser_view->toolbar()->GetBoundsInScreen().bottom() + 8);
++      EXPECT_EQ(strip->GetTopContainer()->height(), 0);
++    } else {
++      EXPECT_GE(strip->GetBoundsInScreen().y(),
++                browser_view->toolbar()->GetBoundsInScreen().bottom());
++    }
 +    RunTestSequence(
 +        MoveMouseTo(kMultiContentsViewElementId),
 +        WaitForEvent(kTabStripRegionElementId,
 +                     VerticalTabStripRegionView::kAnimationCompletedEvent),
 +        Do([this] { RunScheduledLayouts(); }));
 +    EXPECT_FALSE(strip->is_expanded_on_hover());
-+    EXPECT_EQ(strip->width(), 2);
++    EXPECT_EQ(strip->width(), 12);
 +
 +    RunTestSequence(ToggleVerticalTabStripCollapsed(false));
 +    EXPECT_EQ(expanded,
 +              browser_view->contents_container()->GetBoundsInScreen());
 +    if (fullscreen) {
++      // Changing the preference while already fullscreen must switch native
++      // hosting as well, without leaving the old overlay active.
++      auto* preferences = browser()->GetProfile()->GetPrefs();
++      preferences->SetBoolean(prefs::kShowFullscreenToolbar, false);
++      RunScheduledLayouts();
++      EXPECT_NE(browser_view->top_container()->parent(), browser_view);
++      preferences->SetBoolean(prefs::kShowFullscreenToolbar, true);
++      RunScheduledLayouts();
++      EXPECT_EQ(browser_view->top_container()->parent(), browser_view);
 +      ui_test_utils::ToggleFullscreenModeAndWait(browser());
 +    }
 +  }
@@ -394,13 +781,55 @@ index a6b22aa..7f9d436 100644
 +IN_PROC_BROWSER_TEST_F(GeromeTabStripLayoutUiTest, FullscreenStates) {
 +  CheckStates(true);
 +}
++
++class GeromeTabStripAnimationUiTest : public GeromeTabStripLayoutUiTest {
++ public:
++  GeromeTabStripAnimationUiTest() : GeromeTabStripLayoutUiTest(false) {}
++};
++
++IN_PROC_BROWSER_TEST_F(GeromeTabStripAnimationUiTest,
++                       HideControlsUntilExpansionCompletes) {
++  auto* state = tabs::VerticalTabStripStateController::From(browser());
++  auto* animations = BrowserAnimationController::From(browser());
++  state->SetVerticalTabsEnabled(true);
++  state->RequestCollapse(false);
++  animations->Reset(TabStripAnimations::kVerticalTabStrip);
++  RunScheduledLayouts();
++  auto* strip = BrowserView::GetBrowserViewForBrowser(browser())
++                    ->vertical_tab_strip_region_view_for_testing();
++  ASSERT_TRUE(strip->GetTopContainer()->IsDrawn());
++  ASSERT_TRUE(strip->GetBottomContainer()->IsDrawn());
++
++  state->RequestCollapse(true);
++  ASSERT_TRUE(animations->IsAnimating(TabStripAnimations::kVerticalTabStrip));
++  // No layout or compositor frame is required to hide the stale child layers.
++  EXPECT_FALSE(strip->GetTopContainer()->IsDrawn());
++  EXPECT_FALSE(strip->GetBottomContainer()->IsDrawn());
++  RunScheduledLayouts();
++  EXPECT_FALSE(strip->GetTopContainer()->IsDrawn());
++  EXPECT_FALSE(strip->GetBottomContainer()->IsDrawn());
++  animations->Reset(TabStripAnimations::kVerticalTabStrip);
++  RunScheduledLayouts();
++  EXPECT_FALSE(strip->GetBottomContainer()->IsDrawn());
++
++  state->RequestCollapse(false);
++  ASSERT_TRUE(animations->IsAnimating(TabStripAnimations::kVerticalTabStrip));
++  EXPECT_FALSE(strip->GetTopContainer()->IsDrawn());
++  EXPECT_FALSE(strip->GetBottomContainer()->IsDrawn());
++  RunScheduledLayouts();
++  EXPECT_FALSE(strip->GetBottomContainer()->IsDrawn());
++  animations->Reset(TabStripAnimations::kVerticalTabStrip);
++  RunScheduledLayouts();
++  EXPECT_TRUE(strip->GetTopContainer()->IsDrawn());
++  EXPECT_TRUE(strip->GetBottomContainer()->IsDrawn());
++}
 +#endif
 +
  IN_PROC_BROWSER_TEST_F(BrowserViewTabbedLayoutImplUiTest,
                         HorizontalTabsFirstTabActive) {
    RunTestSequence(
 diff --git a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
-index 6aab264..573d0ce 100644
+index 6aab264..88d85fe 100644
 --- a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
 +++ b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.cc
 @@ -17,6 +17,7 @@
@@ -411,7 +840,15 @@ index 6aab264..573d0ce 100644
  #include "chrome/browser/ui/actions/chrome_action_id.h"
  #include "chrome/browser/ui/animation/browser_animation_controller.h"
  #include "chrome/browser/ui/animation/browser_animation_types.h"
-@@ -85,6 +86,11 @@
+@@ -69,6 +70,7 @@
+ #include "ui/display/screen.h"
+ #include "ui/events/event.h"
+ #include "ui/gfx/geometry/point.h"
++#include "ui/views/background.h"
+ #include "ui/views/controls/button/label_button.h"
+ #include "ui/views/controls/focus_ring.h"
+ #include "ui/views/controls/resize_area.h"
+@@ -85,6 +87,11 @@
  #include "ui/views/view_utils.h"
  
  namespace {
@@ -423,7 +860,66 @@ index 6aab264..573d0ce 100644
  constexpr int kResizeAreaWidth = 5;
  constexpr int kCollapsedResizeAreaWidth = 2;
  constexpr int kKeyboardResizeWidth = 50;
-@@ -308,6 +314,10 @@ void VerticalTabStripRegionView::OnAnimationProgressed(
+@@ -134,6 +141,10 @@ VerticalTabStripRegionView::VerticalTabStripRegionView(
+   SetPaintToLayer();
+   // Because corners may be transparent, this must be set to false.
+   layer()->SetFillsBoundsOpaquely(false);
++  if (IsGeromeTabStrip()) {
++    // Layer-backed tab children must not paint outside the moving panel.
++    layer()->SetMasksToBounds(true);
++  }
+ 
+   SetLayoutManager(std::make_unique<views::DelegatingLayoutManager>(this));
+ 
+@@ -171,6 +182,7 @@ VerticalTabStripRegionView::VerticalTabStripRegionView(
+       views::kMarginsKey, gfx::Insets::VH(0, region_horizontal_padding));
+   top_button_separator->SetColorId(kColorTabDividerFrameActive);
+   top_button_separator->SetInactiveColorId(kColorTabDividerFrameInactive);
++  top_button_separator->SetVisible(!IsGeromeTabStrip());
+   top_button_separator_ = top_button_separator;
+ 
+   bottom_button_container_ = content_area_view_->AddChildView(
+@@ -198,6 +210,13 @@ VerticalTabStripRegionView::VerticalTabStripRegionView(
+ 
+   resize_area_ = AddChildView(std::make_unique<views::ResizeArea>(this));
+   resize_area_->SetProperty(views::kViewIgnoredByLayoutKey, true);
++  if (IsGeromeTabStrip()) {
++    gerome_resize_grip_ =
++        resize_area_->AddChildView(std::make_unique<views::View>());
++    gerome_resize_grip_->SetCanProcessEventsWithinSubtree(false);
++    gerome_resize_grip_->SetBackground(
++        views::CreateRoundedRectBackground(kColorTabDividerFrameActive, 1));
++  }
+   resize_area_->SetFocusBehavior(views::View::FocusBehavior::ACCESSIBLE_ONLY);
+   views::FocusRing::Install(resize_area_);
+   resize_area_->GetViewAccessibility().SetName(
+@@ -256,6 +275,18 @@ void VerticalTabStripRegionView::OnAnimationProgressed(
+       if (motion == TabStripAnimations::kExpand) {
+         update_state_controller_collapsed_callback_.Run(false);
+       }
++      if (IsGeromeTabStrip() && (motion == TabStripAnimations::kCollapse ||
++                                 motion == TabStripAnimations::kExpand)) {
++        // Do this synchronously, not on the next layout tick: otherwise child
++        // layers can present one frame of tabs over the moving page surface.
++        top_button_container_->SetVisible(false);
++        content_area_view_->SetVisible(false);
++        if (organizer_panel_view_) {
++          organizer_panel_view_->SetVisible(false);
++        }
++        resize_area_->SetVisible(false);
++        InvalidateLayout();
++      }
+       hover_card_animation_lock_ =
+           hover_card_controller()->GetHoverCardHideLock();
+       if (tab_strip_view()) {
+@@ -302,12 +333,17 @@ void VerticalTabStripRegionView::OnAnimationProgressed(
+       if (!target_collapse_state_.collapsed) {
+         update_state_controller_collapsed_callback_.Run(true);
+       }
++      InvalidateLayout();
+       break;
+   }
+ }
  
  bool VerticalTabStripRegionView::IsPositionInWindowCaption(
      const gfx::Point& point) {
@@ -434,15 +930,25 @@ index 6aab264..573d0ce 100644
    // Check the resize area first, it should always take precedence over other
    // children regardless of order.
    if (resize_area_->GetVisible() && IsHitInView(resize_area_, point)) {
-@@ -422,6 +432,18 @@ views::ProposedLayout VerticalTabStripRegionView::CalculateProposedLayout(
+@@ -422,6 +458,28 @@ views::ProposedLayout VerticalTabStripRegionView::CalculateProposedLayout(
      const views::SizeBounds& size_bounds) const {
    views::ProposedLayout layout;
  
++  const auto* animation_controller =
++      BrowserAnimationController::From(browser_view()->browser());
++  const auto motion = animation_controller->GetCurrentMotion(
++      TabStripAnimations::kVerticalTabStrip);
++  const bool hide_for_transition = IsGeromeTabStrip() && IsAnimatingSize() &&
++                                   (motion == TabStripAnimations::kCollapse ||
++                                    motion == TabStripAnimations::kExpand);
++
 +  // A collapsed Gerome strip retains only an invisible edge hit target. Do
 +  // not lay out (or expose focusable) tab controls inside that target.
-+  if (IsGeromeTabStrip() && state_controller_->IsCollapsed() &&
-+      size_bounds.width().is_bounded() && size_bounds.width().value() <= 2) {
-+    layout.host_size = gfx::Size(2, size_bounds.height().value_or(0));
++  if (hide_for_transition ||
++      (IsGeromeTabStrip() && state_controller_->IsCollapsed() &&
++       size_bounds.width().is_bounded() && size_bounds.width().value() <= 12)) {
++    layout.host_size = gfx::Size(size_bounds.width().value_or(0),
++                                 size_bounds.height().value_or(0));
 +    for (const auto& child : children()) {
 +      layout.child_layouts.push_back(
 +          {.child_view = child.get(), .visible = false});
@@ -453,18 +959,30 @@ index 6aab264..573d0ce 100644
    // Get some constants that will be used for calculations.
    const auto horizontal_padding =
        GetLayoutConstant(LayoutConstant::kVerticalTabStripHorizontalPadding);
-@@ -512,7 +534,9 @@ void VerticalTabStripRegionView::Layout(PassKey) {
-   resize_area_->SetBoundsRect(gfx::Rect(bounds().right() - resize_area_width_,
-                                         0, resize_area_width_,
-                                         bounds().height()));
+@@ -509,11 +567,18 @@ void VerticalTabStripRegionView::Layout(PassKey) {
+ 
+   // Manually position the resize area as it overlaps views handled by the flex
+   // layout.
+-  resize_area_->SetBoundsRect(gfx::Rect(bounds().right() - resize_area_width_,
+-                                        0, resize_area_width_,
+-                                        bounds().height()));
 -  resize_area_->SetVisible(ShouldShowResizeArea());
++  resize_area_->SetBoundsRect(gfx::Rect(width() - resize_area_width_, 0,
++                                        resize_area_width_, bounds().height()));
 +  resize_area_->SetVisible(
 +      ShouldShowResizeArea() &&
 +      !(IsGeromeTabStrip() && state_controller_->IsCollapsed()));
    shadow_frame_->SetBoundsRect(GetLocalBounds());
++  if (gerome_resize_grip_) {
++    constexpr int kGripHeight = 32;
++    gerome_resize_grip_->SetBounds(std::max(0, (resize_area_width_ - 2) / 2),
++                                   std::max(0, (height() - kGripHeight) / 2), 2,
++                                   std::min(kGripHeight, height()));
++  }
  
    // Ensure that we update the drop arrow position so that it does not render in
-@@ -524,9 +548,10 @@ void VerticalTabStripRegionView::Layout(PassKey) {
+   // the collapsed state when expand on hover is active.
+@@ -524,9 +589,10 @@ void VerticalTabStripRegionView::Layout(PassKey) {
  
  gfx::Size VerticalTabStripRegionView::GetMinimumSize() const {
    auto min_size = BaseTabStripRegionView::GetMinimumSize();
@@ -478,7 +996,7 @@ index 6aab264..573d0ce 100644
    return min_size;
  }
  
-@@ -537,13 +562,14 @@ gfx::Size VerticalTabStripRegionView::CalculatePreferredSize(
+@@ -537,13 +603,14 @@ gfx::Size VerticalTabStripRegionView::CalculatePreferredSize(
        BrowserAnimationController::From(browser_view()->browser());
    const auto motion =
        controller->GetCurrentMotion(TabStripAnimations::kVerticalTabStrip);
@@ -496,7 +1014,7 @@ index 6aab264..573d0ce 100644
                   (motion == TabStripAnimations::kExpand
                        ? std::floor<double>
                        : std::ceil<double>)(expand_amount * expand_percent));
-@@ -625,6 +651,22 @@ bool VerticalTabStripRegionView::HasOrganizerPanelView() const {
+@@ -625,6 +692,22 @@ bool VerticalTabStripRegionView::HasOrganizerPanelView() const {
  }
  
  void VerticalTabStripRegionView::HandleMouseExited() {
@@ -519,8 +1037,53 @@ index 6aab264..573d0ce 100644
    // On Windows, we get mouse exit events when moving between the caption area
    // and client as well as when we transition between web contents area
    // underneath the expanded on hover overlay to outside it.
+@@ -736,7 +819,9 @@ void VerticalTabStripRegionView::OnResize(int resize_amount,
+   CHECK(tab_strip_view());
+   tab_strip_view()->SetIsAnimatingSize(!done_resizing);
+   if (!starting_width_on_resize_.has_value()) {
+-    starting_width_on_resize_ = width();
++    const int gerome_gutter =
++        IsGeromeTabStrip() && !browser_view()->IsFullscreen() ? 8 : 0;
++    starting_width_on_resize_ = width() - gerome_gutter;
+     state_controller_->SetIsResizing(true);
+   }
+   bool previously_collapsed = target_collapse_state_.collapsed;
+@@ -922,7 +1007,10 @@ void VerticalTabStripRegionView::OnCollapseStateChanged(
+   resize_area_width_ = collapsed ? kCollapsedResizeAreaWidth : kResizeAreaWidth;
+ 
+   if (tab_strip_view()) {
+-    tab_strip_view()->SetCollapsedState(collapsed);
++    // Gerome hides the strip completely instead of showing Chromium's compact
++    // icon-only strip. Keep tab contents in their expanded layout throughout
++    // the transition (and while shown in the floating hover panel).
++    tab_strip_view()->SetCollapsedState(IsGeromeTabStrip() ? false : collapsed);
+   }
+ 
+   if ((state == tabs::VerticalTabStripCollapseState::kCollapsing) ||
+@@ -972,6 +1060,9 @@ gfx::Rect VerticalTabStripRegionView::GetTabStripDraggableBounds() const {
+ bool VerticalTabStripRegionView::ShouldShowResizeArea() const {
+   CHECK(state_controller_);
+   CHECK(resize_area_);
++  if (IsGeromeTabStrip() && IsAnimatingSize()) {
++    return false;
++  }
+   if (organizer_panel_show_percent_ > 0.0) {
+     return false;
+   }
+diff --git a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h
+index 6abb590..c14a02d 100644
+--- a/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h
++++ b/chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h
+@@ -228,6 +228,7 @@ class VerticalTabStripRegionView final
+   double organizer_panel_show_percent_ = 0.0;
+ 
+   raw_ptr<views::View> content_area_view_ = nullptr;
++  raw_ptr<views::View> gerome_resize_grip_ = nullptr;
+   raw_ptr<VerticalTabStripTopContainer> top_button_container_ = nullptr;
+   raw_ptr<views::Separator> top_button_separator_ = nullptr;
+   raw_ptr<VerticalTabStripBottomContainer> bottom_button_container_ = nullptr;
 diff --git a/chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_top_container.cc b/chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_top_container.cc
-index 2574e3a..261bd66 100644
+index 2574e3a..602d690 100644
 --- a/chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_top_container.cc
 +++ b/chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_top_container.cc
 @@ -5,6 +5,7 @@
@@ -531,7 +1094,7 @@ index 2574e3a..261bd66 100644
  #include "chrome/browser/profiles/profile.h"
  #include "chrome/browser/ui/actions/chrome_action_id.h"
  #include "chrome/browser/ui/browser_commands.h"
-@@ -138,6 +139,40 @@ views::ProposedLayout VerticalTabStripTopContainer::CalculateProposedLayout(
+@@ -138,6 +139,43 @@ views::ProposedLayout VerticalTabStripTopContainer::CalculateProposedLayout(
        organizer_panel::IsOrganizerPanelFeatureEnabled();
    const int combo_button_width = GetComboButtonPreferredSize().width();
  
@@ -548,8 +1111,8 @@ index 2574e3a..261bd66 100644
 +                     : std::max(toolbar_height_, button_size.height());
 +    const int button_x = std::max(0, host_size.width() - button_size.width());
 +    const auto* browser_view = BrowserView::GetBrowserViewForBrowser(browser_);
-+    const int top_margin =
-+        browser_view && !browser_view->IsFullscreen() ? 8 : 0;
++    const bool fullscreen = browser_view && browser_view->IsFullscreen();
++    const int top_margin = browser_view && !fullscreen ? 8 : 0;
 +    layout.child_layouts.emplace_back(
 +        collapse_button_.get(), !is_collapsed,
 +        gfx::Rect(
@@ -560,10 +1123,13 @@ index 2574e3a..261bd66 100644
 +    // the trailing collapse control, even at the minimum sidebar width.
 +    const int combo_y = is_collapsed ? 0 : row_height;
 +    layout.child_layouts.emplace_back(
-+        combo_button_.get(), true,
++        combo_button_.get(), !fullscreen,
 +        gfx::Rect(0, combo_y, std::max(0, host_size.width()),
 +                  combo_size.height()));
-+    host_size.set_height(combo_y + combo_size.height());
++    // Fullscreen has no secondary action row. The toggle shares the navigation
++    // row when expanded; floating panels start directly with tabs.
++    host_size.set_height(fullscreen ? (is_collapsed ? 0 : row_height)
++                                    : combo_y + combo_size.height());
 +    layout.host_size = host_size;
 +    return layout;
 +  }

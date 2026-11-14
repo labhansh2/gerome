@@ -2,19 +2,39 @@
 
 Gerome Chromium patches live here in lexical application order.
 
-`0001-branding-gerome.patch` changes Chromium's product full and short names to Gerome. It was created against Chromium commit `61040b7900126f1ade968be7041b86b1f58ed763`; the bundle ID, installer names, copyright, and icon remain unchanged.
+# Chromium Patches
 
-`0002-gerome-chrome-ui.patch` adds the reversible `GeromeChromeUi` feature (enabled by default): new profiles default to vertical tabs, Tab Search is hidden from the tab strips, and macOS Glass frame tint opacity is reduced. Horizontal tabs remain available through Chromium's existing View-menu toggle. Disable the experiment with `--disable-features=GeromeChromeUi` to restore stock defaults for new profiles and stock strip visibility. Existing profiles retain their saved vertical-tab preference. The Tab Search command itself is retained for a future Gerome UI.
+Gerome Chromium patches are listed below in application order. Keep this inventory in the same format: a numbered patch name followed by concise bullets describing what it adds, changes, removes, and any important limitation or verification status. Update the owning entry when its patch is refined; add a new numbered entry only for an independent patch.
 
-`0003-gerome-branding-strings.patch` changes branded English source strings to Gerome. It is not an exhaustive audit of other branding surfaces or translations.
+1. `0001-branding-gerome.patch`
+   - Changes Chromium's full and short product names to Gerome.
+   - Leaves bundle ID, installer names, copyright, and icons unchanged.
+   - Based on Chromium `61040b7900126f1ade968be7041b86b1f58ed763`.
 
-`0004-gerome-glass-startup.patch` adjusts the glass tint to 25% and changes startup and glass eligibility behavior under `GeromeChromeUi`.
+2. `0002-gerome-chrome-ui.patch`
+   - Adds the reversible, enabled-by-default `GeromeChromeUi` feature.
+   - Defaults new profiles to vertical tabs and hides Tab Search buttons from tab strips; horizontal tabs remain available from View.
+   - Reduces macOS Glass frame tint opacity.
+   - Retains the Tab Search command for future Gerome UI. Disable the feature with `--disable-features=GeromeChromeUi` to restore stock new-profile defaults and strip visibility; existing profiles retain their saved vertical-tab preference.
 
-`0005-gerome-vertical-tab-strip-layout.patch` changes the macOS vertical-tab layout: an inset content surface in normal windows, edge-to-edge fullscreen content, a toolbar toggle and edge-triggered overlay when collapsed, and full-window native glass behind the margins. It retains Chromium's opaque capture fallback. The patch includes interactive layout coverage; it has not yet been built or visually verified on a running app. Check normal and fullscreen transitions, edge hover, tab drag and keyboard focus, bookmarks/side panels, horizontal tabs, website fullscreen and screen capture after building. The layout and macOS immersive-window integration are sensitive to upstream Chromium changes.
+3. `0003-gerome-branding-strings.patch`
+   - Changes selected branded English source strings to Gerome.
+   - Does not cover every branding surface or translation.
 
-The glass tint is applied to Chromium's shared macOS Glass frame: in horizontal mode it covers the combined top-chrome surface, including the toolbar, rather than a tab-strip-only layer. This is an intentional first-pass visual experiment and should be reviewed on-device.
+4. `0004-gerome-glass-startup.patch`
+   - Sets the glass tint to 25% and adjusts startup and glass eligibility under `GeromeChromeUi`.
 
-The patch series targets Chromium `61040b7900126f1ade968be7041b86b1f58ed763`. Keep branding and UI experiments as separate patches.
+5. `0005-gerome-vertical-tab-strip-layout.patch`
+   - **Adds:** macOS vertical-tab layout, collapsed-edge hover panel, toolbar collapse control, fullscreen transparent-titlebar integration, subtle resize grip, and interactive layout/transition coverage.
+   - **Changes:** standard-window content is inset; fullscreen content is edge-to-edge; floating panel uses a minimum width and sits below navigation; fullscreen sidebar tint and windowed caption-control alignment are adjusted.
+   - **Removes:** Chromium's separate fullscreen top-chrome hosting for always-visible Gerome navigation, the sidebar divider, and the extra fullscreen sidebar action row. Retains Chromium's opaque screen-capture fallback.
+   - **Known limitation:** collapse/expand control visibility is abrupt and not yet synchronized smoothly with panel motion. The latest iteration has been built and visually reviewed; broader regression checks remain. Exercise normal/fullscreen, hover, resize, tabs, keyboard focus, side panels/bookmarks, horizontal tabs, website fullscreen, toolbar-preference changes, and screen capture.
+
+## Notes
+
+- The glass tint uses Chromium's shared macOS Glass frame. In horizontal mode it covers combined top chrome, including the toolbar, rather than a tab-strip-only layer; this remains a visual experiment.
+- The ordered patch series targets Chromium `61040b7900126f1ade968be7041b86b1f58ed763`.
+- Keep branding and browser-UI experiments as separate feature patches.
 
 Patch rules:
 
