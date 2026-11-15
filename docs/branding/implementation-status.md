@@ -1,6 +1,6 @@
 # Branding implementation status
 
-`0003-gerome-branding-strings.patch` changes Chromium's branded English source messages to Gerome; it is not an exhaustive audit of Chromium surfaces. `0004-gerome-glass-startup.patch` sets the Gerome glass tint alpha to 0.25, bypasses the ordinary startup profile picker, and keeps glass enabled during Battery Saver, fullscreen, extension themes, and across normal browser windows. The UI behavior is gated by `GeromeChromeUi`.
+`0001-branding-namework.patch` changes Chromium's branded English source messages to Gerome; it is not an exhaustive audit of Chromium surfaces. `0002-base-ui.patch` sets the Gerome glass tint alpha to 0.25, bypasses the ordinary startup profile picker, and keeps glass enabled during Battery Saver, fullscreen, extension themes, and across normal browser windows. The UI behavior is gated by `GeromeChromeUi`.
 
 `scripts/apply-branding-macos.sh` generates the macOS icon resources and raster and SVG product logos from the black G concept in `gerome/resources/branding/app-icon.png`. CI runs it after applying patches. The original concepts remain in `docs/branding/concepts/`.
 

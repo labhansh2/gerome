@@ -12,6 +12,56 @@ index 1e46bbd..34780d5 100644
      return {.path = profile_manager->GetLastUsedProfileDir(),
              .mode = StartupProfileMode::kBrowserWindow};
    }
+diff --git a/chrome/browser/ui/tabs/tab_strip_prefs.cc b/chrome/browser/ui/tabs/tab_strip_prefs.cc
+index 9a85574..3d13db7 100644
+--- a/chrome/browser/ui/tabs/tab_strip_prefs.cc
++++ b/chrome/browser/ui/tabs/tab_strip_prefs.cc
+@@ -21,11 +21,15 @@
+ namespace tabs {
+ 
+ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
+-  registry->RegisterBooleanPref(prefs::kTabSearchPinnedToTabstrip, true);
++  const bool gerome_chrome_ui_enabled =
++      base::FeatureList::IsEnabled(features::kGeromeChromeUi);
++  registry->RegisterBooleanPref(prefs::kTabSearchPinnedToTabstrip,
++                                !gerome_chrome_ui_enabled);
+   registry->RegisterBooleanPref(prefs::kOrganizerPanelPinnedToTabstrip, true);
+   registry->RegisterBooleanPref(prefs::kEverythingMenuPinnedToTabstrip, true);
+   registry->RegisterBooleanPref(prefs::kTabScrollButtonsPinnedToTabstrip, true);
+-  registry->RegisterBooleanPref(prefs::kVerticalTabsEnabled, false);
++  registry->RegisterBooleanPref(prefs::kVerticalTabsEnabled,
++                                gerome_chrome_ui_enabled);
+   registry->RegisterBooleanPref(prefs::kVerticalTabsExpandOnHoverEnabled, true);
+   registry->RegisterBooleanPref(prefs::kVerticalTabsEnabledFirstTime, false);
+   registry->RegisterBooleanPref(prefs::kVerticalTabsCollapsedState, false);
+diff --git a/chrome/browser/ui/ui_features.cc b/chrome/browser/ui/ui_features.cc
+index 27e7db0..ec20b03 100644
+--- a/chrome/browser/ui/ui_features.cc
++++ b/chrome/browser/ui/ui_features.cc
+@@ -51,6 +51,9 @@ bool IsBrowserWindowListenerObservationEnabled() {
+ BASE_FEATURE(kBookmarkBarAreaKeyboardNavigation,
+              base::FEATURE_DISABLED_BY_DEFAULT);
+ #endif  // !BUILDFLAG(IS_ANDROID)
++// Enables Gerome's reversible browser chrome experiment.
++BASE_FEATURE(kGeromeChromeUi, base::FEATURE_ENABLED_BY_DEFAULT);
++
+ BASE_FEATURE(kCtrlTabMru, base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+ // Skip the UI update coalescing delay when the favicon arrives after a
+diff --git a/chrome/browser/ui/ui_features.h b/chrome/browser/ui/ui_features.h
+index ea70c03..9482d44 100644
+--- a/chrome/browser/ui/ui_features.h
++++ b/chrome/browser/ui/ui_features.h
+@@ -31,6 +31,9 @@ bool IsBrowserWindowListenerObservationEnabled();
+ BASE_DECLARE_FEATURE(kBookmarkBarAreaKeyboardNavigation);
+ #endif  // !BUILDFLAG(IS_ANDROID)
+ 
++// Enables Gerome's reversible browser chrome experiment.
++BASE_DECLARE_FEATURE(kGeromeChromeUi);
++
+ BASE_DECLARE_FEATURE(kCtrlTabMru);
+ 
+ BASE_DECLARE_FEATURE(kFastFaviconDisplay);
 diff --git a/chrome/browser/ui/views/frame/BUILD.gn b/chrome/browser/ui/views/frame/BUILD.gn
 index c4c941a..30081c5 100644
 --- a/chrome/browser/ui/views/frame/BUILD.gn
@@ -25,22 +75,20 @@ index c4c941a..30081c5 100644
      "//chrome/browser:global_features",
      "//chrome/browser/media/webrtc",
 diff --git a/chrome/browser/ui/views/frame/browser_native_widget_mac.mm b/chrome/browser/ui/views/frame/browser_native_widget_mac.mm
-index 2bbbcd4..389c512 100644
+index 261d990..618286f 100644
 --- a/chrome/browser/ui/views/frame/browser_native_widget_mac.mm
 +++ b/chrome/browser/ui/views/frame/browser_native_widget_mac.mm
-@@ -123,10 +123,8 @@ bool ShouldHandleKeyboardEvent(const input::NativeWebKeyboardEvent& event) {
+@@ -122,6 +122,10 @@ bool ShouldHandleKeyboardEvent(const input::NativeWebKeyboardEvent& event) {
+   }};
  
    double opacity = kDefaultOpacities[is_vertical_tabs][is_dark_mode];
-   if (base::FeatureList::IsEnabled(features::kGeromeChromeUi)) {
--    // A subtle reduction lets more of the underlying macOS material show
--    // through the browser chrome while retaining the existing light/dark and
--    // horizontal/vertical tuning.
--    opacity -= 0.10;
++  if (base::FeatureList::IsEnabled(features::kGeromeChromeUi)) {
 +    // Keep a light tint over the native glass in both tab-strip orientations.
 +    return 0.25;
-   }
++  }
    if (are_multiple_profiles_open) {
      const double multiple_open_profiles_opacity_increase = 0.05;
+     opacity += multiple_open_profiles_opacity_increase;
 diff --git a/chrome/browser/ui/views/frame/glass_frame_service.cc b/chrome/browser/ui/views/frame/glass_frame_service.cc
 index 8936f80..76ea386 100644
 --- a/chrome/browser/ui/views/frame/glass_frame_service.cc
@@ -107,3 +155,29 @@ index 8936f80..76ea386 100644
        },
        BrowserCollection::Order::kActivation);
    return activation_ordered_eligible_browsers;
+diff --git a/chrome/browser/ui/views/tabs/shared/tab_strip_combo_button.cc b/chrome/browser/ui/views/tabs/shared/tab_strip_combo_button.cc
+index 7c2888d..5fa22c8 100644
+--- a/chrome/browser/ui/views/tabs/shared/tab_strip_combo_button.cc
++++ b/chrome/browser/ui/views/tabs/shared/tab_strip_combo_button.cc
+@@ -22,6 +22,7 @@
+ #include "chrome/browser/ui/tabs/organizer/organizer_panel_utils.h"
+ #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
+ #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
++#include "chrome/browser/ui/ui_features.h"
+ #include "chrome/browser/ui/views/bookmarks/saved_tab_groups/saved_tab_group_everything_menu.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+ #include "chrome/browser/ui/views/tab_search_bubble_host.h"
+@@ -156,8 +157,12 @@ void TabStripComboButton::UpdateButtonsVisibility() {
+         prefs->GetBoolean(prefs::kEverythingMenuPinnedToTabstrip));
+   }
+ 
++  const bool hide_tab_search_in_strip =
++      base::FeatureList::IsEnabled(features::kGeromeChromeUi) &&
++      GetEndButtonActionId() == kActionTabSearch;
+   const bool is_tab_search_visible =
+-      IsTabSearchPinned() || show_tab_search_ephemerally_;
++      !hide_tab_search_in_strip &&
++      (IsTabSearchPinned() || show_tab_search_ephemerally_);
+   update_button_visibility(GetEndButtonActionItem(), end_button_animation_,
+                            is_tab_search_visible);
+ }

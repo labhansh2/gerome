@@ -18,7 +18,7 @@ The implemented scripts include `scripts/apply-patches.sh`, `scripts/apply-brand
 
 ## Patch naming convention
 
-Use ordered patch names that describe the change, for example the current `0001-...` through `0005-...` series in `patches/chromium/`. The numbered prefix defines application order; avoid keeping a second hard-coded filename list here. `patches/chromium/README.md` is the patch inventory.
+Use ordered patch names that describe the change, for example the current `0001-...` through `0003-...` series in `patches/chromium/`. The numbered prefix defines application order; avoid keeping a second hard-coded filename list here. `patches/chromium/README.md` is the patch inventory.
 
 Each patch should include a short comment or matching doc note explaining:
 

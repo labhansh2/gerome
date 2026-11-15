@@ -178,7 +178,7 @@ Do not cargo-cult GN args. Every arg should be documented once chosen.
 Patch name:
 
 ```text
-patches/chromium/0001-branding-gerome.patch
+patches/chromium/0001-branding-namework.patch
 ```
 
 Possible branding targets:
@@ -217,7 +217,7 @@ Once the first patch exists:
 
 ```bash
 cd "$CHROMIUM_ROOT"
-git apply "$GEROME_ROOT/patches/chromium/0001-branding-gerome.patch"
+git apply "$GEROME_ROOT/patches/chromium/0001-branding-namework.patch"
 ```
 
 Later this should become:
