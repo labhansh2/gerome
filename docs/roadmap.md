@@ -80,11 +80,11 @@ Exit criteria:
 
 ## Milestone 3: Gerome-owned sidebar prototype inside Chromium
 
-Status: planned; the current vertical-tab work adapts Chromium's native UI and does not yet constitute a Gerome-owned WebUI sidebar.
+Status: planned; the current direction is to build on Chromium's native vertical-tab UI and tab model, not replace it with a WebUI sidebar.
 
-Goal: create the first real Gerome-owned UI surface.
+Goal: evolve Chromium's native vertical tab strip into Gerome's sidebar while preserving its existing integration with tabs, sessions, and browser actions.
 
-Preferred direction: hybrid architecture — native shell/window plumbing with WebUI or isolated Gerome UI for the sidebar.
+Current direction: continue adapting Chromium Views/C++ for the sidebar and its window/layout behavior. This avoids introducing a separate UI-to-browser bridge for basic tab operations and keeps native tab interactions integrated with Chromium. The original WebUI/isolated-UI sidebar proposal is not the planned implementation; there remains a small (roughly 0.1%) chance that we revisit that choice if future requirements or implementation experience justify it.
 
 Initial sidebar features:
 
@@ -93,12 +93,12 @@ Initial sidebar features:
 - Switch tabs.
 - New tab.
 - Close tab.
-- Basic styling.
+- Gerome styling and sidebar-specific interactions, implemented in the native UI layer.
 
 Exit criteria:
 
 - Vertical tab sidebar can replace basic tab strip usage.
-- The implementation is isolated enough to survive Chromium rebases.
+- Gerome-specific behavior is isolated behind the existing feature/patch boundary enough to survive Chromium rebases.
 
 ## Milestone 4: Command registry and keymap prototype
 

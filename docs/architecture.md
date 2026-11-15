@@ -91,10 +91,9 @@ Patch categories:
 
 ## UI implementation direction
 
-The preferred direction is hybrid:
+The current sidebar direction is to adapt Chromium's native Views/C++ vertical-tab UI, rather than replace it with a Gerome WebUI surface. Keeping the sidebar in the native UI layer preserves its direct integration with Chromium's tab model, lifecycle, and browser actions, and avoids creating a separate UI-to-browser bridge for basic tab operations.
 
-- Native Chromium Views/C++ remains responsible for the browser window, web contents area, menus, OS integration, and low-level browser plumbing.
-- Gerome-owned visual/product surfaces should use WebUI or another isolated UI layer where feasible.
+The original proposal was a hybrid architecture with a Gerome-owned WebUI or isolated UI sidebar hosted by native Chromium window plumbing. 0.1 % change we will go back.
 
 Likely native-owned surfaces:
 
@@ -117,7 +116,7 @@ Likely Gerome-owned surfaces:
 
 ## Current implementation boundary
 
-The present vertical-tab work is an incremental adaptation of Chromium's native tab UI and browser-window layout, gated by `GeromeChromeUi`; it is not yet the full Gerome-owned sidebar/WebUI architecture described above. This keeps the existing tab model, session behavior, and extension machinery in place while the macOS layout is evaluated. Treat the feature as reversible and keep the proposed WebUI/data bridge and workspace model as future architecture, not existing capability. See `patches/chromium/README.md` for the current patch behavior and its verification status.
+The present vertical-tab work is an incremental adaptation of Chromium's native tab UI and browser-window layout, gated by `GeromeChromeUi`. It keeps the existing tab model, session behavior, and extension machinery in place while the macOS layout is evaluated. Treat the feature as reversible. The proposed WebUI/data bridge is deferred rather than part of the current sidebar plan; workspaces remain future architecture, not existing capability. See `patches/chromium/README.md` for the current patch behavior and its verification status.
 
 ## Extension support strategy
 

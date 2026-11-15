@@ -1,6 +1,6 @@
 # Gerome
 
-![Gerome running with its macOS vertical tab strip](gerome/resources/branding/v0000.png)
+![Gerome running with its macOS vertical tab strip](gerome/resources/branding/v0001.png)
 
 Gerome is a macOS-first personal Chromium-based browser project.
 
