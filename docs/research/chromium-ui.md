@@ -11,7 +11,7 @@ Inspected Chromium commit `61040b7900126f1ade968be7041b86b1f58ed763` on the EC2 
 - `BrowserView` constructs `VerticalTabStripRegionView`; the layout system already knows how to reserve space for it.
 - The controller stores profile state using `prefs::kVerticalTabsEnabled`, registered with a default of `false` upstream in `chrome/browser/ui/tabs/tab_strip_prefs.cc`.
 - macOS menu commands can toggle vertical tabs and collapse state (`chrome/browser/ui/views/frame/browser_native_widget_mac.mm`); mac-specific browser tests exist.
-- Gerome's separate `0002-gerome-chrome-ui.patch` adds the `GeromeChromeUi` feature, enabled by default. New Gerome profiles default to vertical tabs, and the existing View-menu toggle still switches to horizontal tabs.
+- Gerome's `0002-base-ui.patch` adds the `GeromeChromeUi` feature, enabled by default. New Gerome profiles default to vertical tabs, and the existing View-menu toggle still switches to horizontal tabs.
 - The same patch unpins Tab Search by default and hides its button from both tab-strip contexts, including its temporary reveal while the Tab Search bubble is open. The underlying action remains intact for a future Gerome-owned UI.
 - On macOS, the patch lowers `GetGlassFrameTintOpacity()` by 0.10. Chromium uses a shared Glass frame for horizontal top chrome, so this also changes the toolbar's material; vertical mode changes the Glass surface behind the side strip. This is a first-pass visual compromise, not yet a strip-only background treatment.
 
@@ -162,7 +162,7 @@ Important: do not break extension background/service worker/runtime internals wh
 
 ## Candidate first UI experiment
 
-The first reversible UI experiment is now implemented in `patches/chromium/0002-gerome-chrome-ui.patch`:
+The first reversible UI experiment is now implemented in `patches/chromium/0002-base-ui.patch`:
 
 1. Default fresh profiles to Chromium's existing vertical-tab mode while retaining the native horizontal/vertical View-menu toggle.
 2. Reduce macOS Glass tint opacity by 0.10 for the current orientation. In horizontal mode this affects the shared top-chrome surface, including the toolbar; revisit this if a tab-strip-only surface is required.

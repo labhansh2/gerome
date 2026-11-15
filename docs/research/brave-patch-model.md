@@ -64,7 +64,7 @@ Gerome repo:
 
 ```text
 patches/chromium/
-  0001-branding-gerome.patch
+  0001-branding-namework.patch
   0002-register-gerome-sources.patch
   0003-browser-layout-hook.patch
   0004-register-gerome-webui.patch
@@ -85,7 +85,7 @@ Patch flow:
 
 ```bash
 cd "$CHROMIUM_ROOT"
-git apply "$GEROME_ROOT/patches/chromium/0001-branding-gerome.patch"
+git apply "$GEROME_ROOT/patches/chromium/0001-branding-namework.patch"
 git apply "$GEROME_ROOT/patches/chromium/0002-register-gerome-sources.patch"
 # etc.
 ```

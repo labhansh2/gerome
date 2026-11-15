@@ -1,30 +1,20 @@
 # Chromium Patches
 
-Gerome Chromium patches live here in lexical application order.
-
-# Chromium Patches
-
 Gerome Chromium patches are listed below in application order. Keep this inventory in the same format: a numbered patch name followed by concise bullets describing what it adds, changes, removes, and any important limitation or verification status. Update the owning entry when its patch is refined; add a new numbered entry only for an independent patch.
 
-1. `0001-branding-gerome.patch`
+1. `0001-branding-namework.patch`
    - Changes Chromium's full and short product names to Gerome.
    - Leaves bundle ID, installer names, copyright, and icons unchanged.
    - Based on Chromium `61040b7900126f1ade968be7041b86b1f58ed763`.
+   - Changes selected branded English source strings to Gerome; does not cover every branding surface or translation.
 
-2. `0002-gerome-chrome-ui.patch`
+2. `0002-base-ui.patch`
    - Adds the reversible, enabled-by-default `GeromeChromeUi` feature.
    - Defaults new profiles to vertical tabs and hides Tab Search buttons from tab strips; horizontal tabs remain available from View.
-   - Reduces macOS Glass frame tint opacity.
+   - Sets the macOS Glass frame tint to 25% and adjusts startup and glass eligibility under `GeromeChromeUi`.
    - Retains the Tab Search command for future Gerome UI. Disable the feature with `--disable-features=GeromeChromeUi` to restore stock new-profile defaults and strip visibility; existing profiles retain their saved vertical-tab preference.
 
-3. `0003-gerome-branding-strings.patch`
-   - Changes selected branded English source strings to Gerome.
-   - Does not cover every branding surface or translation.
-
-4. `0004-gerome-glass-startup.patch`
-   - Sets the glass tint to 25% and adjusts startup and glass eligibility under `GeromeChromeUi`.
-
-5. `0005-gerome-vertical-tab-strip-layout.patch`
+3. `0003-vertical-tab-strip.patch`
    - **Adds:** macOS vertical-tab layout, collapsed-edge hover panel, toolbar collapse control, fullscreen transparent-titlebar integration, subtle resize grip, and interactive layout/transition coverage.
    - **Changes:** standard-window content is inset; fullscreen content is edge-to-edge; floating panel uses a minimum width and sits below navigation; fullscreen sidebar tint and windowed caption-control alignment are adjusted.
    - **Removes:** Chromium's separate fullscreen top-chrome hosting for always-visible Gerome navigation, the sidebar divider, and the extra fullscreen sidebar action row. Retains Chromium's opaque screen-capture fallback.
