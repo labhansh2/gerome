@@ -1308,7 +1308,7 @@ index c758b78..555950c 100644
    const ui::ThemeProvider* const theme_provider =
        delegate_->GetView()->GetThemeProvider();
 diff --git a/chrome/browser/ui/views/tabs/common/split_tab_view.cc b/chrome/browser/ui/views/tabs/common/split_tab_view.cc
-index 4385980..c67d75f 100644
+index 4385980..8d4c56d 100644
 --- a/chrome/browser/ui/views/tabs/common/split_tab_view.cc
 +++ b/chrome/browser/ui/views/tabs/common/split_tab_view.cc
 @@ -7,9 +7,12 @@
@@ -1350,15 +1350,18 @@ index 4385980..c67d75f 100644
          GetLayoutConstant(LayoutConstant::kVerticalTabCornerRadius),
          is_frame_active ? kColorTabDividerFrameActive
                          : kColorTabDividerFrameInactive));
-@@ -356,10 +369,7 @@ views::ProposedLayout SplitTabView::CalculateVerticalLayout(
-     return layouts;
+@@ -357,9 +370,11 @@ views::ProposedLayout SplitTabView::CalculateVerticalLayout(
    }
  
--  const int border_thickness =
+   const int border_thickness =
 -      pinned_
 -          ? GetLayoutConstant(LayoutConstant::kVerticalTabPinnedBorderThickness)
 -          : 0;
-+  const int border_thickness = pinned_ ? PinnedBorderThickness() : 0;
++      !pinned_ ? 0
++      : orientation_ == TabStripOrientation::kVertical
++          ? PinnedBorderThickness()
++          : GetLayoutConstant(
++                LayoutConstant::kVerticalTabPinnedBorderThickness);
  
    // Layout children in order. Children will have their preferred height and
    // fill available width. If unbounded or uncollapsed and both children fit on
