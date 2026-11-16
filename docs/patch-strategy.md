@@ -18,7 +18,7 @@ The implemented scripts include `scripts/apply-patches.sh`, `scripts/apply-brand
 
 ## Patch naming convention
 
-Use ordered patch names that describe the change, for example the current `0001-...` through `0003-...` series in `patches/chromium/`. The numbered prefix defines application order; avoid keeping a second hard-coded filename list here. `patches/chromium/README.md` is the patch inventory.
+Use descriptive patch names and group files by source and concern under `patches/`. `patches/series` is the authoritative application order, independent of filenames or directory order. `patches/README.md` is the patch inventory; record upstream source and revision when importing patches from other projects.
 
 Each patch should include a short comment or matching doc note explaining:
 
@@ -43,11 +43,11 @@ Examples:
 - Bad: one patch per bug report or agent task, even when all changes belong to the same feature.
 - Bad: one patch that changes branding, tabs, commands, settings, and unrelated build files together.
 
-Before adding a numbered patch, identify which existing patch owns the affected behavior and record why the change belongs in a new unit if it does not fit there. Keep the patch inventory in `patches/chromium/README.md` aligned with the resulting feature boundaries.
+Before adding a patch, identify which existing patch owns the affected behavior and record why the change belongs in a new unit if it does not fit there. Keep `patches/series` and the inventory in `patches/README.md` aligned with the resulting feature boundaries.
 
 ## Current patch direction
 
-The original branding-only milestone has been superseded by reversible browser-chrome experiments. The current series includes product naming and selected branded English strings, a `GeromeChromeUi` feature for vertical-tab defaults and related chrome behavior, macOS glass/startup behavior, and a native vertical-tab layout experiment. Patch filenames and exact behavior are inventoried in `patches/chromium/README.md`; keep that inventory current when the series changes.
+The original branding-only milestone has been superseded by reversible browser-chrome experiments. The current series includes product naming and selected branded English strings, a `GeromeChromeUi` feature for vertical-tab defaults and related chrome behavior, macOS glass/startup behavior, and a native vertical-tab layout experiment. Patch filenames and exact behavior are inventoried in `patches/README.md`; keep that inventory current when the series changes.
 
 The current work adapts Chromium's existing tab model and native UI rather than replacing the engine, session model, or extension system. The macOS layout work remains subject to build and visual/interaction validation. Keep new changes reversible and narrowly scoped; proposed sidebar/WebUI, command registry, and workspace layers elsewhere in this document are not yet implemented.
 

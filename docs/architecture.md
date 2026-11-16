@@ -116,7 +116,7 @@ Likely Gerome-owned surfaces:
 
 ## Current implementation boundary
 
-The present vertical-tab work is an incremental adaptation of Chromium's native tab UI and browser-window layout, gated by `GeromeChromeUi`. It keeps the existing tab model, session behavior, and extension machinery in place while the macOS layout is evaluated. Treat the feature as reversible. The proposed WebUI/data bridge is deferred rather than part of the current sidebar plan; workspaces remain future architecture, not existing capability. See `patches/chromium/README.md` for the current patch behavior and its verification status.
+The present vertical-tab work is an incremental adaptation of Chromium's native tab UI and browser-window layout, gated by `GeromeChromeUi`. It keeps the existing tab model, session behavior, and extension machinery in place while the macOS layout is evaluated. Treat the feature as reversible. The proposed WebUI/data bridge is deferred rather than part of the current sidebar plan; workspaces remain future architecture, not existing capability. See `patches/README.md` for the current patch behavior and its verification status.
 
 ## Extension support strategy
 

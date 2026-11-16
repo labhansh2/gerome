@@ -63,11 +63,14 @@ For every patch, record:
 Gerome repo:
 
 ```text
-patches/chromium/
-  0001-branding-namework.patch
-  0002-register-gerome-sources.patch
-  0003-browser-layout-hook.patch
-  0004-register-gerome-webui.patch
+patches/
+  series
+  gerome/
+    core/
+      0001-branding-namework.patch
+    ui/
+      0002-base-ui.patch
+      0003-vertical-tab-strip.patch
 
 gerome/
   browser/
@@ -84,13 +87,10 @@ Chromium checkout:
 Patch flow:
 
 ```bash
-cd "$CHROMIUM_ROOT"
-git apply "$GEROME_ROOT/patches/chromium/0001-branding-namework.patch"
-git apply "$GEROME_ROOT/patches/chromium/0002-register-gerome-sources.patch"
-# etc.
+"$GEROME_ROOT/scripts/apply-patches.sh"
 ```
 
-Later, use an apply script to enforce order.
+The script uses `patches/series` to enforce order.
 
 ## Rebase/update process
 

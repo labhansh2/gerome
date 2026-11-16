@@ -3,7 +3,7 @@
 ## Policy
 
 - This repository is private. For now, lightweight checks run on pushes and manual dispatch only; **there is no pull-request CI trigger**. Revisit Linux PR checks if the project becomes shared or contribution volume warrants them.
-- Full Chromium builds run only for pushes to `main` that touch `patches/chromium/**`, `scripts/**`, or the Mac workflow, plus manual dispatch. There is no PR-triggered Mac build.
+- Full Chromium builds run only for pushes to `main` that touch `patches/**`, `scripts/**`, branding resources, or the Mac workflow, plus manual dispatch. There is no PR-triggered Mac build.
 - Mac builds require the pre-provisioned Apple Silicon runner labeled `gerome-mac-build` and reuse its Chromium checkout and `out/Gerome` component-build cache.
 - The workflow does not provision, start, stop, or release an EC2 host.
 - For now, the runtime artifact contains `Gerome.app` plus its sibling `.dylib` files. A self-contained, signed distribution build is deferred until Gerome is ready to share beyond local testing.

@@ -162,7 +162,7 @@ Important: do not break extension background/service worker/runtime internals wh
 
 ## Candidate first UI experiment
 
-The first reversible UI experiment is now implemented in `patches/chromium/0002-base-ui.patch`:
+The first reversible UI experiment is now implemented in `patches/gerome/ui/0002-base-ui.patch`:
 
 1. Default fresh profiles to Chromium's existing vertical-tab mode while retaining the native horizontal/vertical View-menu toggle.
 2. Reduce macOS Glass tint opacity by 0.10 for the current orientation. In horizontal mode this affects the shared top-chrome surface, including the toolbar; revisit this if a tab-strip-only surface is required.

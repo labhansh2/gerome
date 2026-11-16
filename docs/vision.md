@@ -20,13 +20,14 @@ Gerome starts as a personal browser, not a mass-market browser. That means the f
    - Keep Blink, V8, Chromium networking, sandboxing, DevTools, and extension machinery.
    - Avoid rewriting browser infrastructure unless absolutely necessary.
 
-2. **Own the browser chrome**
+2. **Own the browser chrome not the engine**
    - Gerome should own tabs, sidebar, workspaces, command palette, shortcuts, theme, and settings UX.
    - Chrome's default horizontal tab strip and toolbar are not the product target.
 
 3. **Vertical tabs are primary**
    - Vertical tabs should not feel like an add-on.
    - The window layout should be designed around the sidebar from day one.
+   - Strong bias on vertical tab or no tabs for full utilization the screen real estate
 
 4. **Keyboard-first, remappable by design**
    - Every meaningful browser action should be represented as a command.
@@ -40,6 +41,11 @@ Gerome starts as a personal browser, not a mass-market browser. That means the f
 6. **Beauty is a core feature**
    - The UI should feel intentional, quiet, and polished.
    - Gerome should not look like Chrome with a side panel bolted on.
+
+## Strong opinions
+
+1. **Minimal animation overhead** 
+   - No funky animation required if not totally necessary to circumvent janky looking behavior or truly enhance user behavior
 
 ## Non-goals for the first stage
 

@@ -1,6 +1,4 @@
-checklist
-
-bare min
+## tabs ui/behavior: high
 
 - [x] feature: minimum floating sidebar width
 - [x] feature: hover trigger window increase 
@@ -23,6 +21,12 @@ bare min
 - [x] in full screen mac os window title bar is still sticky to location bar view (the component containing nav buttons, omnibox and stuff) - should be independed ie when window title bar (the one containing mac os traffic lights button that shows when you hover at the top) should come down independently and not be sticky to the nav bar, but could be location bar view thing so can be ignore for now
     - [ ] fixed but the window title bar is fully tranparent, which is good lokwy but can be confuing in state where sidebar collased - looks odd
 
-ideas (for later)
+- [ ] feature/change: remove the opaque tab highlighting when on tab and add a subtle transpare tile over the active tab
+- [ ] feature/change: 
+- [ ] feature/change: add gerome logo instead of chrome on new tabs
+- [ ] feature/add: drag to pin
+- [ ] feature: gutter in web content horizontal tabs mode in std window (no gutter in full screen mode while horizontal tabs too)
+
+### ideas (for later) - don't do this without asking
 
 - [ ] switch sidebar to right side
