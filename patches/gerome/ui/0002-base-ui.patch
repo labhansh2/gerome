@@ -181,3 +181,21 @@ index 7c2888d..5fa22c8 100644
    update_button_visibility(GetEndButtonActionItem(), end_button_animation_,
                             is_tab_search_visible);
  }
+diff --git a/chrome/browser/ui/browser_command_controller.cc b/chrome/browser/ui/browser_command_controller.cc
+index 0e84666..b72abdf 100644
+--- a/chrome/browser/ui/browser_command_controller.cc
++++ b/chrome/browser/ui/browser_command_controller.cc
+@@ -728,6 +728,13 @@ void BrowserCommandController::HandleCommandWithDisposition(
+       Stop(browser_);
+       break;
+     case IDC_TAB_SEARCH:
++#if BUILDFLAG(IS_MAC)
++      // Gerome reserves this shortcut for a future tab UI. Keep the Chromium
++      // command available when the experiment is disabled.
++      if (base::FeatureList::IsEnabled(features::kGeromeChromeUi)) {
++        break;
++      }
++#endif
+       ShowTabSearch(browser_);
+       break;
+     case IDC_TAB_SEARCH_CLOSE:

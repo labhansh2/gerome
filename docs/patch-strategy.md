@@ -14,7 +14,7 @@ Chromium source remains outside this repository, in the persistent checkout `~/c
 
 The shared Mac checkout and build output are deliberately reused to avoid repeated Chromium syncs and full rebuilds. `scripts/prepare-chromium-source.sh` resets tracked Chromium changes to the pinned baseline but preserves ignored build output. Because this is destructive to tracked changes, inspect the checkout and coordinate against concurrent CI or SSH builds before resetting or modifying it. Do not run `git clean` or remove `out/` as routine preparation.
 
-The implemented scripts include `scripts/apply-patches.sh`, `scripts/apply-branding-macos.sh`, `scripts/build-macos.sh`, `scripts/package-macos-runtime.sh`, and `scripts/fetch-macos-build.sh`. The trusted-main/manual Actions workflow applies the committed patches, generates branding, builds incrementally, and packages the app with its sibling component-build dylibs. Manual local/SSH iteration is useful for uncommitted work but shares the same checkout and cache, so it must not race an Actions build. CI cannot build uncommitted local changes.
+The implemented scripts include `scripts/apply-patches.sh`, `scripts/apply-branding-macos.sh`, `scripts/build-macos.sh`, `scripts/package-macos-runtime.sh`, and `scripts/fetch-macos-build.sh`. The trusted-branch/manual Actions workflow applies the committed patches, generates branding, builds incrementally, and packages the app with its sibling component-build dylibs. Manual local/SSH iteration is useful for uncommitted work but shares the same checkout and cache, so it must not race an Actions build. CI cannot build uncommitted local changes.
 
 ## Patch naming convention
 
