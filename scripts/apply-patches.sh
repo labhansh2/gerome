@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Apply Gerome Chromium patches in lexical order.
+# Apply Chromium patches in the order recorded in patches/series.
 
 set -euo pipefail
 source "$(dirname "$0")/gerome-env.sh"
@@ -10,16 +10,42 @@ if [[ ! -d "$CHROMIUM_ROOT/.git" ]]; then
   exit 1
 fi
 
-PATCH_DIR="$GEROME_ROOT/patches/chromium"
-if ! compgen -G "$PATCH_DIR/*.patch" > /dev/null; then
-  echo "No patches found in $PATCH_DIR"
-  exit 0
+PATCH_DIR="$GEROME_ROOT/patches"
+SERIES="$PATCH_DIR/series"
+if [[ ! -f "$SERIES" ]]; then
+  echo "Patch series not found: $SERIES" >&2
+  exit 1
+fi
+
+# Validate the complete manifest before making any changes to the checkout.
+patches=()
+patch_count=0
+while IFS= read -r entry || [[ -n "$entry" ]]; do
+  entry="${entry%$'\r'}"
+  [[ -z "${entry//[[:space:]]/}" || "$entry" =~ ^[[:space:]]*# ]] && continue
+  if [[ "$entry" = /* || "/$entry/" == *'/../'* || "/$entry/" == *'/./'* ||
+        "$entry" != *.patch || ! -f "$PATCH_DIR/$entry" ]]; then
+    echo "Invalid or missing patch in $SERIES: $entry" >&2
+    exit 1
+  fi
+  for existing in "${patches[@]+"${patches[@]}"}"; do
+    if [[ "$existing" == "$entry" ]]; then
+      echo "Duplicate patch in $SERIES: $entry" >&2
+      exit 1
+    fi
+  done
+  patches+=("$entry")
+  patch_count=$((patch_count + 1))
+done < "$SERIES"
+if [[ $patch_count -eq 0 ]]; then
+  echo "No patches listed in $SERIES" >&2
+  exit 1
 fi
 
 cd "$CHROMIUM_ROOT"
 
-for patch in "$PATCH_DIR"/*.patch; do
-  name="$(basename "$patch")"
+for name in "${patches[@]}"; do
+  patch="$PATCH_DIR/$name"
   if git apply --check "$patch" >/dev/null 2>&1; then
     echo "Applying $name"
     git apply "$patch"

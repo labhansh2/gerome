@@ -1,0 +1,4 @@
+# Paths are relative to patches/ and applied in this order.
+gerome/core/0001-branding-namework.patch
+gerome/ui/0002-base-ui.patch
+gerome/ui/0003-vertical-tab-strip.patch
