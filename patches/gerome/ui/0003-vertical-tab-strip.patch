@@ -1268,3 +1268,42 @@ index ac6b8d0..7379a5f 100644
    // Subscription for when contextual tasks button position should update.
    base::CallbackListSubscription
        contextual_tasks_button_position_subscription_;
+diff --git a/chrome/browser/ui/views/tabs/common/vertical_tab_style_views.cc b/chrome/browser/ui/views/tabs/common/vertical_tab_style_views.cc
+index c758b78..555950c 100644
+--- a/chrome/browser/ui/views/tabs/common/vertical_tab_style_views.cc
++++ b/chrome/browser/ui/views/tabs/common/vertical_tab_style_views.cc
+@@ -7,8 +7,11 @@
+ #include <optional>
+ #include <string>
+ 
++#include "base/feature_list.h"
++#include "build/build_config.h"
+ #include "chrome/browser/themes/theme_properties.h"
+ #include "chrome/browser/ui/layout_constants.h"
++#include "chrome/browser/ui/ui_features.h"
+ #include "chrome/browser/ui/views/frame/browser_frame_view.h"
+ #include "chrome/browser/ui/views/tabs/common/tab_collection_node.h"
+ #include "chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.h"
+@@ -74,6 +77,22 @@ std::optional<SkPath> VerticalTabStyleViews::GetChildClipPath(
+ }
+ 
+ void VerticalTabStyleViews::PaintTab(gfx::Canvas* canvas) const {
++  if (BUILDFLAG(IS_MAC) &&
++      base::FeatureList::IsEnabled(features::kGeromeChromeUi)) {
++    // Gerome uses a quiet translucent active tile rather than Chromium's
++    // opaque active/hover highlights. Preserve selected-tab feedback for
++    // multi-selection, but do not paint a tile for an inactive hover.
++    const auto state = GetSelectionState();
++    if (state == TabStyle::TabSelectionState::kInactive) {
++      return;
++    }
++    if (state == TabStyle::TabSelectionState::kActive) {
++      canvas->SaveLayerAlpha(96, delegate_->GetView()->GetLocalBounds());
++      PaintTabBackgroundFill(canvas, state, /*hovered=*/false, std::nullopt);
++      canvas->Restore();
++      return;
++    }
++  }
+   std::optional<int> active_tab_fill_id;
+   const ui::ThemeProvider* const theme_provider =
+       delegate_->GetView()->GetThemeProvider();
