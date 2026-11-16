@@ -20,6 +20,7 @@
    - **Changes:** Gerome vertical tabs use a translucent active tile and no inactive hover tile; multi-selected tabs retain their selection feedback.
    - **Changes:** increases pinned vertical-tab border thickness by one pixel, including split tabs.
    - **Changes:** adds a small leading inset to the collapsed-strip toolbar toggle in standard windows.
+   - **Changes:** adds a web-content gutter in windowed horizontal-tab mode; fullscreen remains edge-to-edge.
    - **Removes:** Chromium's separate fullscreen top-chrome hosting for always-visible Gerome navigation, the sidebar divider, and the extra fullscreen sidebar action row. Retains Chromium's opaque screen-capture fallback.
    - **Known limitation:** collapse/expand control visibility is abrupt and not yet synchronized smoothly with panel motion. The latest iteration has been built and visually reviewed; broader regression checks remain. Exercise normal/fullscreen, hover, resize, tabs, keyboard focus, side panels/bookmarks, horizontal tabs, website fullscreen, toolbar-preference changes, and screen capture.
 
