@@ -1402,3 +1402,28 @@ index 954e9a5..3b92a3c 100644
            GetLayoutConstant(LayoutConstant::kVerticalTabCornerRadius),
            IsFrameActive() ? kColorVerticalTabPinnedOutline
                            : kColorTabDividerFrameInactive));
+diff --git a/chrome/browser/ui/views/toolbar/toolbar_view.cc b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+index 58fa68f..5bbd1b3 100644
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -1861,6 +1861,20 @@ void ToolbarView::LayoutCommon() {
+       interior_margin.set_right(0);
+     }
+   }
++  if (gerome_tab_strip_button_container_ &&
++      gerome_tab_strip_button_container_->GetVisible() &&
++      browser_->GetWindow() && !browser_->GetWindow()->IsFullscreen()) {
++    // Keep the collapsed-strip toggle clear of the macOS traffic lights in a
++    // normal window. Fullscreen keeps its edge-aligned toolbar unchanged.
++    constexpr int kGeromeToggleLeadingPadding = 4;
++    if (is_rtl) {
++      interior_margin.set_right(interior_margin.right() +
++                                kGeromeToggleLeadingPadding);
++    } else {
++      interior_margin.set_left(interior_margin.left() +
++                               kGeromeToggleLeadingPadding);
++    }
++  }
+   layout_manager_->SetInteriorMargin(interior_margin);
+ 
+   // Extend buttons to the window edge if we're either in a maximized or
