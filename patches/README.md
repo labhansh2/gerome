@@ -12,7 +12,7 @@
    - Adds the reversible, enabled-by-default `GeromeChromeUi` feature.
    - Defaults new profiles to vertical tabs and hides Tab Search buttons from tab strips; horizontal tabs remain available from View.
    - Sets the macOS Glass frame tint to 25% and adjusts startup and glass eligibility under `GeromeChromeUi`.
-   - Retains the Tab Search command for future Gerome UI. Disable the feature with `--disable-features=GeromeChromeUi` to restore stock new-profile defaults and strip visibility; existing profiles retain their saved vertical-tab preference.
+   - Suppresses the macOS Tab Search command while Gerome UI is enabled, including its keyboard shortcut; disabling the feature restores Chromium's command and strip visibility. Existing profiles retain their saved vertical-tab preference.
 
 3. `gerome/ui/0003-vertical-tab-strip.patch`
    - **Adds:** macOS vertical-tab layout, collapsed-edge hover panel, toolbar collapse control, fullscreen transparent-titlebar integration, subtle resize grip, and interactive layout/transition coverage.
