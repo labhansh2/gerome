@@ -18,6 +18,7 @@
    - **Adds:** macOS vertical-tab layout, collapsed-edge hover panel, toolbar collapse control, fullscreen transparent-titlebar integration, subtle resize grip, and interactive layout/transition coverage.
    - **Changes:** standard-window content is inset; fullscreen content is edge-to-edge; floating panel uses a minimum width and sits below navigation; fullscreen sidebar tint and windowed caption-control alignment are adjusted.
    - **Changes:** Gerome vertical tabs use a translucent active tile and no inactive hover tile; multi-selected tabs retain their selection feedback.
+   - **Changes:** increases pinned vertical-tab border thickness by one pixel, including split tabs.
    - **Removes:** Chromium's separate fullscreen top-chrome hosting for always-visible Gerome navigation, the sidebar divider, and the extra fullscreen sidebar action row. Retains Chromium's opaque screen-capture fallback.
    - **Known limitation:** collapse/expand control visibility is abrupt and not yet synchronized smoothly with panel motion. The latest iteration has been built and visually reviewed; broader regression checks remain. Exercise normal/fullscreen, hover, resize, tabs, keyboard focus, side panels/bookmarks, horizontal tabs, website fullscreen, toolbar-preference changes, and screen capture.
 

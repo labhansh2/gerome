@@ -1307,3 +1307,98 @@ index c758b78..555950c 100644
    std::optional<int> active_tab_fill_id;
    const ui::ThemeProvider* const theme_provider =
        delegate_->GetView()->GetThemeProvider();
+diff --git a/chrome/browser/ui/views/tabs/common/split_tab_view.cc b/chrome/browser/ui/views/tabs/common/split_tab_view.cc
+index 4385980..c67d75f 100644
+--- a/chrome/browser/ui/views/tabs/common/split_tab_view.cc
++++ b/chrome/browser/ui/views/tabs/common/split_tab_view.cc
+@@ -7,9 +7,12 @@
+ #include <algorithm>
+ #include <vector>
+ 
++#include "base/feature_list.h"
++#include "build/build_config.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+ #include "chrome/browser/ui/layout_constants.h"
+ #include "chrome/browser/ui/tabs/tab_style.h"
++#include "chrome/browser/ui/ui_features.h"
+ #include "chrome/browser/ui/views/tabs/common/child_view_targeter_delegate.h"
+ #include "chrome/browser/ui/views/tabs/common/tab_collection_animating_layout_manager.h"
+ #include "chrome/browser/ui/views/tabs/common/tab_collection_node.h"
+@@ -34,6 +37,16 @@
+ #include "ui/views/view_utils.h"
+ #include "ui/views/widget/widget.h"
+ 
++namespace {
++int PinnedBorderThickness() {
++  return GetLayoutConstant(LayoutConstant::kVerticalTabPinnedBorderThickness) +
++         (BUILDFLAG(IS_MAC) &&
++                  base::FeatureList::IsEnabled(features::kGeromeChromeUi)
++              ? 1
++              : 0);
++}
++}  // namespace
++
+ SplitTabView::SplitTabView(TabCollectionNode* collection_node)
+     : orientation_(collection_node->orientation()),
+       collection_node_(collection_node),
+@@ -260,7 +273,7 @@ void SplitTabView::UpdateBorder() {
+     const bool is_frame_active =
+         GetWidget() ? GetWidget()->ShouldPaintAsActive() : true;
+     SetBorder(views::CreateRoundedRectBorder(
+-        GetLayoutConstant(LayoutConstant::kVerticalTabPinnedBorderThickness),
++        PinnedBorderThickness(),
+         GetLayoutConstant(LayoutConstant::kVerticalTabCornerRadius),
+         is_frame_active ? kColorTabDividerFrameActive
+                         : kColorTabDividerFrameInactive));
+@@ -356,10 +369,7 @@ views::ProposedLayout SplitTabView::CalculateVerticalLayout(
+     return layouts;
+   }
+ 
+-  const int border_thickness =
+-      pinned_
+-          ? GetLayoutConstant(LayoutConstant::kVerticalTabPinnedBorderThickness)
+-          : 0;
++  const int border_thickness = pinned_ ? PinnedBorderThickness() : 0;
+ 
+   // Layout children in order. Children will have their preferred height and
+   // fill available width. If unbounded or uncollapsed and both children fit on
+diff --git a/chrome/browser/ui/views/tabs/common/tab_view.cc b/chrome/browser/ui/views/tabs/common/tab_view.cc
+index 954e9a5..3b92a3c 100644
+--- a/chrome/browser/ui/views/tabs/common/tab_view.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_view.cc
+@@ -7,11 +7,13 @@
+ #include <optional>
+ #include <string>
+ 
++#include "base/feature_list.h"
+ #include "base/functional/callback_helpers.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/metrics/user_metrics.h"
+ #include "base/metrics/user_metrics_action.h"
+ #include "base/time/time.h"
++#include "build/build_config.h"
+ #include "chrome/browser/dictation/dictation_keyed_service.h"
+ #include "chrome/browser/glic/browser_ui/tab_underline_controller.h"
+ #include "chrome/browser/glic/browser_ui/tab_underline_view.h"
+@@ -1293,13 +1295,18 @@ void TabView::UpdateBorder() {
+   }
+ 
+   if (pinned_) {
++    const int border_thickness =
++        GetLayoutConstant(LayoutConstant::kVerticalTabPinnedBorderThickness) +
++        (BUILDFLAG(IS_MAC) &&
++                 base::FeatureList::IsEnabled(features::kGeromeChromeUi)
++             ? 1
++             : 0);
+     if (split_) {
+       // Insets for border handled by the `SplitTabView`.
+-      SetBorder(views::CreateEmptyBorder(gfx::Insets(GetLayoutConstant(
+-          LayoutConstant::kVerticalTabPinnedBorderThickness))));
++      SetBorder(views::CreateEmptyBorder(gfx::Insets(border_thickness)));
+     } else {
+       SetBorder(views::CreateRoundedRectBorder(
+-          GetLayoutConstant(LayoutConstant::kVerticalTabPinnedBorderThickness),
++          border_thickness,
+           GetLayoutConstant(LayoutConstant::kVerticalTabCornerRadius),
+           IsFrameActive() ? kColorVerticalTabPinnedOutline
+                           : kColorTabDividerFrameInactive));
