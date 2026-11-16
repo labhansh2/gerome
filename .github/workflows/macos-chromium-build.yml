@@ -2,7 +2,7 @@ name: Build Gerome macOS runtime
 
 on:
   push:
-    branches: [main]
+    branches: ['**']
     paths:
       - 'patches/**'
       - 'scripts/**'
@@ -26,12 +26,12 @@ permissions:
 # starts, stops, or releases the EC2 instance or Dedicated Host.
 concurrency:
   group: gerome-macos-build
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
     name: Build and package Gerome on the cached EC2 Mac
-    if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.confirm_costs == 'yes') }}
+    if: ${{ github.event_name == 'push' || inputs.confirm_costs == 'yes' }}
     runs-on: [self-hosted, macOS, ARM64, gerome-mac-build]
     timeout-minutes: 600
     steps:
